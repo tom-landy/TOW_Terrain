@@ -1,7 +1,8 @@
 """Draws the pictures for the site.  python3 make_previews.py [name ...]
 
 Each one is 2400 px wide in preview/, with a 900 px copy in preview/small/ for small screens.
-Run make_bases.py, make_filler.py and make_tray.py first. forest.jpg is a screenshot of the site.
+Run make_bases.py, make_filler.py and make_tray.py first. The drawing is done by render.py, which needs
+Blender's Python package: pip install bpy. If that's in another Python, set BPY to its path.
 """
 import json
 import os
@@ -12,135 +13,138 @@ from multiprocessing import Pool
 import numpy as np
 import trimesh
 from PIL import Image
-from make_bases import OUT, base, number, tri
+import paint
+from make_bases import GAP, OUT, number, tri
 from make_filler import FILLERS, style_of
-from make_tray import FLOOR, TRAYS, tray
-from sand import BASE, STYLES, accent, relief, sand_height, turf
+from make_tray import FLOOR, TRAYS, blend, tray
+from person import person
+from sand import BASE, FILES, STYLES, sand_height
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIDE, SMALL = 2400, 900
-CLAY, BASES, GREY = "#d8c49a", "#cbb083", "#8090a0"
-TRAY_SHOTS = {                              # tray, ground, camera, looking at, lens
-    "tray_mixed": ("10", "mixed", (45, -125, 120), (98, 32, 14), 44),
-    "tray_track": ("10", "track", (45, -125, 120), (98, 32, 14), 44),
-    "tray_empty": ("10", "mixed", (103, -75, 170), (103, 32, 0), 50),
-    "tray_spaced": ("spaced", "lane", (60, -150, 140), (122, 32, 14), 47),
-    "tray_12": ("12", "meadow", (45, -125, 145), (100, 48, 12), 47)}
-SOIL = {"paving": (196, 182, 156), "mud": (150, 118, 88), "rock": (176, 128, 84), "forest": (112, 84, 56), "path": (112, 84, 56),
-        "track": (136, 104, 72), "field": (128, 92, 62), "street": (150, 146, 138), "lane": (136, 104, 72), "meadow": (136, 104, 72),
-        "stream": (136, 110, 80), "farmyard": (118, 88, 60), "flags": (136, 104, 72), "burnt": (104, 98, 92), "bones": (206, 172, 120),
-        "ruins": (206, 172, 120)}
-SECOND = {"meadow": (170, 168, 160), "stream": (96, 140, 150), "farmyard": (214, 182, 100), "flags": (168, 164, 154),
-          "burnt": (176, 96, 70), "bones": (240, 232, 210), "ruins": (196, 182, 156)}
-GROUNDS = {("sand_" if s not in SOIL else "ground_") + s: s for s in STYLES}
+FROM, LIGHT = (-.36, -1, .5), (-105, -38, 62)       # where the camera and the sun are, seen from the piece
+TRAY_SHOTS = {"tray_mixed": ("10", "mixed"), "tray_track": ("10", "track"), "tray_empty": ("10", "mixed"),
+              "tray_spaced": ("spaced", "lane"), "tray_12": ("12", "meadow")}
+GROUNDS = {("sand_" if s not in paint.BARE else "ground_") + s: s for s in STYLES}
+UNITS = {"bases": ("mixed", ()), "bases_with_filler": ("mixed", ("coffins",)),
+         "forest": ("forest", ("tree_14", "tree_17", "tree_21", "tree_25", "tree_29"))}
 
 
-def person(x, y, z):
-    """A plain 30 mm figure, for judging size."""
-    parts = [trimesh.creation.cylinder(r, segment=[a, b], sections=48) for a, b, r in (
-        ((-2.2, 0, 0), (-1.6, 0, 13), 1.5), ((2.2, 0, 0), (1.6, 0, 13), 1.5), ((0, 0, 14), (0, 0, 22), 3),
-        ((-4, 0, 22), (-5, 0, 13), 1.1), ((4, 0, 22), (5, 0, 13), 1.1))]
-    parts.append(trimesh.creation.icosphere(subdivisions=4, radius=2.8).apply_translation([0, 0, 27.2]))
-    return trimesh.util.concatenate(parts).apply_translation([x, y, z - .2])
+def sheet(style, r, f, x, y, z=0, files=1, ranks=1, step=.09):
+    """Bases as a fine grid with sides, so the colours stay sharp. x, y is the front left corner."""
+    e = GAP / 2
+    u, v = (np.concatenate([k * BASE + np.linspace(e, BASE - e, round(BASE / step)) for k in range(n)]) for n in (files, ranks))
+    u, v = (np.r_[a[0], a[0], a, a[-1], a[-1]] for a in (u, v))              # two outer rings make the sides
+    U, V = np.meshgrid(u, v)
+    X, Y = U + (f - 1) * BASE, V + (r - 1) * BASE
+    Z = sand_height(X, Y, style)
+    Z[[0, -1]] = 0
+    Z[:, [0, -1]] = 0
+    n = len(u)
+    a = (np.arange(len(v) - 1)[:, None] * n + np.arange(n - 1)).ravel()
+    col, wet = paint.ground_at(style, X, Y)
+    for k in (0, 1, -1, -2):
+        col[k], col[:, k], wet[k], wet[:, k] = paint.rgb(paint.RIM), paint.rgb(paint.RIM), 0, 0
+    return dict(v=np.stack([U + x, V + y, Z + z], -1).reshape(-1, 3), f=np.stack([a, a + 1, a + n + 1, a + n], 1),
+                col=col.reshape(-1, 3), wet=np.ravel(wet), kind="sand")
 
 
-def flat(style, r, f, x, y, z=0):
-    return tri(base(r, (f - 1) % 6 + 1, style)).apply_translation([x + BASE / 2, y + BASE / 2, z])
+def filler(name, x=0, y=0):
+    m = trimesh.load(f"{OUT}/{FILLERS[name][0]}.stl")
+    v, f = trimesh.remesh.subdivide_to_size(m.vertices, m.faces, .9, max_iter=12)
+    m = trimesh.Trimesh(v, f)
+    v, f, col = paint.split_sides(np.asarray(m.vertices), np.asarray(m.faces), paint.filler_colours(name, m.vertices))
+    return dict(v=v + [x, y, 0], f=f, col=col, wet=np.zeros(len(v)), kind="paint")
 
 
-def level(style, r, f):
-    return float(sand_height((f - .5) * BASE, (r - .5) * BASE, style))
+def tray_part(kind, style):
+    t, m = TRAYS[kind], tri(tray(kind, style))
+    v, f = trimesh.remesh.subdivide_to_size(m.vertices, m.faces, 1.2, max_iter=14)
+    m = trimesh.Trimesh(v, f)
+    x, y = m.vertices[:, 0], m.vertices[:, 1]
+    known = {}                              # each base's share is worked out once and used for all four layers
+
+    def layer(k):
+        turn = iter(range(len(t.spots)))
+
+        def value(a, b):
+            i = next(turn)
+            if i not in known:
+                known[i] = np.column_stack(paint.ground_at(style, a, b))
+            return known[i][:, k]
+        return blend(t, x, y, value)
+    col, wet = np.stack([layer(k) for k in range(3)], 1), layer(3)
+    n = len(x)
+    v, f, col = paint.split_sides(np.asarray(m.vertices), np.asarray(m.faces), col)
+    return dict(v=v, f=f, col=col, wet=np.r_[wet, np.zeros(len(v) - n)], kind="sand")
 
 
-def save(im, name):
-    for size, folder in ((WIDE, ""), (SMALL, "small/")):
-        im.resize((size, round(im.height * size / im.width)), Image.LANCZOS).save(f"{HERE}/preview/{folder}{name}.jpg", quality=86, optimize=True, progressive=True)
+BODY, POOL = person(), None
 
 
-PX, TILE = 2400, 100                        # ground pictures are worked out at this width, a square at a time
+def figure(style, r, f, x, y, z=0):
+    at = [x + BASE / 2, y + BASE / 2, z + float(sand_height((f - .5) * BASE, (r - .5) * BASE, style)) - .15]
+    return dict(v=BODY.vertices + at, f=BODY.faces, kind="figure")
 
 
-def ground_tile(job):
-    name, i, j = job
-    style, g = GROUNDS[name], 150 / PX
-    x, y = np.meshgrid((np.arange(i - 1, i + TILE + 1)) * g, 125 - np.arange(j - 1, j + TILE + 1) * g)       # one extra all round, for the slopes
-    h = sand_height(x, y, style)
-    x, y = x[1:-1, 1:-1], y[1:-1, 1:-1]
-    m, grass, second = relief(x, y, style)[1][..., None], turf(x, y, style)[..., None], accent(x, y, style)[..., None]
-    gy, gx = (h[2:, 1:-1] - h[:-2, 1:-1]) / (2 * g), (h[1:-1, 2:] - h[1:-1, :-2]) / (2 * g)
-    light = np.clip((gx * .45 + gy * -.75 + .6) / np.sqrt(gx ** 2 + gy ** 2 + 1), 0, 1)[..., None]
-    soil = np.array(SOIL.get(style, (0, 0, 0))) * (1 - grass) + np.array([124, 132, 66]) * grass
-    colour = np.array([235, 200, 145]) * (1 - m) + (soil * (1 - second) + np.array(SECOND.get(style, (0, 0, 0))) * second) * m
-    a = (np.clip(light * 1.25, 0, 1) * colour).astype("u1")
-    a[(np.abs((x + .06) % 25) < .12) | (np.abs((y + .06) % 25) < .12)] = [70, 50, 30]      # joins between bases
-    return i, j, a
-
-
-def ground(name, pool):
-    """The ground seen from above, lit from the back left."""
-    out = np.zeros((PX * 5 // 6, PX, 3), "u1")
-    for i, j, a in pool.imap_unordered(ground_tile, [(name, i, j) for j in range(0, PX * 5 // 6, TILE) for i in range(0, PX, TILE)], 9):
-        out[j:j + TILE, i:i + TILE] = a
-    save(Image.fromarray(out), name)
-
-
-def scene(name, put):
-    """put(mesh, colour) adds a part. Returns the camera for the shot."""
+def scene(name):
+    """The parts of a picture, and how to take it."""
+    if name in GROUNDS:                     # straight down on a whole unit
+        parts = POOL.starmap(sheet, [(GROUNDS[name], r, f, (f - 1) * BASE, (r - 1) * BASE, 0, 1, 1, .1) for r in range(1, 6) for f in range(1, 7)], 1)
+        return parts, {"w": WIDE, "h": WIDE * 5 // 6, "above": 150, "light": (-75, 85, 48)}
     if name in TRAY_SHOTS:
-        kind, style, cam, at, fov = TRAY_SHOTS[name]
-        put(tri(tray(kind, style)), CLAY)
+        kind, style = TRAY_SHOTS[name]
+        parts = [tray_part(kind, style)]
         if name != "tray_empty":
             for r, f, x, y in TRAYS[kind].spots:
-                put(flat(style, r, f, x, y, FLOOR), BASES)
-                put(person(x + BASE / 2, y + BASE / 2, FLOOR + level(style, r, f)), GREY)
-        return dict(w=900, h=600, cam=cam, at=at, fov=fov, light=(-90, -110, 95))
-    if name.startswith("bases"):
-        out = (14, 15, 16, 20, 21, 22) if name != "bases" else ()
+                parts.append(figure(style, r, f, x, y, FLOOR))
+            parts += POOL.starmap(sheet, [(style, r, f, x, y, FLOOR) for r, f, x, y in TRAYS[kind].spots], 1)
+        return parts, {"w": WIDE, "h": WIDE * 2 // 3, "from": (-.5, -1, .8), "light": LIGHT}
+    if name in UNITS:
+        style, names = UNITS[name]
+        parts, full = [], set()
+        for n in names:
+            _fn, files, ranks, f0, r0, *_ = FILLERS[n]
+            parts.append(filler(n, (f0 - 1) * BASE, (r0 - 1) * BASE))
+            full |= {(r0 + k, f0 + i) for i in range(files) for k in range(ranks)}
         for r in range(1, 6):
             for f in range(1, 7):
-                if number(r, f) not in out:
-                    put(flat("mixed", r, f, (f - 1) * BASE, (r - 1) * BASE), CLAY)
-        if out:
-            put(trimesh.load(f"{OUT}/{FILLERS['coffins'][0]}.stl").apply_translation([25, 50, 0]), CLAY)
-            return dict(w=900, h=540, cam=(20, -105, 100), at=(75, 62, 8), fov=42, light=(-110, -90, 90))
-        return dict(w=900, h=540, cam=(20, -95, 105), at=(75, 55, 0), fov=42, light=(-120, -60, 60))
-    fn, files, ranks, f0, r0, _h, _s, _d, *more = FILLERS[name]
+                if (r, f) not in full:
+                    parts.append(sheet(style, r, f, (f - 1) * BASE, (r - 1) * BASE))
+                    if name == "forest":
+                        parts.append(figure(style, r, f, (f - 1) * BASE, (r - 1) * BASE))
+        return parts, {"w": WIDE, "h": WIDE * 3 // 5, "from": (-.45, -1, .62), "light": LIGHT}
+    _fn, files, ranks, f0, r0, _h, _s, _d, *more = FILLERS[name]
     style, free = style_of(name), list(more[0].get("free", ()) if more else ())
-    m = trimesh.load(f"{OUT}/{fn}.stl")
-    x, y, z = m.extents
-    put(m, CLAY)
-    for i, k in [(-1, k) for k in range(ranks)] + free:                # a file of bases beside it, and a few people
-        put(flat(style, r0 + k, f0 + i, 25 * i, 25 * k), BASES)
+    parts = [filler(name)]
+    for i, k in [(-1, k) for k in range(ranks)] + free:         # a file of bases beside it, and a few people for size
+        f = (f0 + i - 1) % FILES + 1
+        parts.append(sheet(style, r0 + k, f, 25 * i, 25 * k))
         if (i, k) == (-1, 0) or (i, k) in free:
-            put(person(25 * i + 12.5, 25 * k + 12.5, level(style, r0 + k, f0 + i)), GREY)
-    at = (x / 2 - 8, y / 2, z * (.47 if z > 90 else .42))
-    away = 60 + (x + y) / 4 + (max(z - 60, 0) * (1 if z > 90 else .67))
-    fov = 50 if x < 30 else 44 if x < 60 else 48 if x < 90 else 52
-    side = (6 if name == "cottage" else 20) if free else -30             # so nobody is hidden behind the turned ones
-    return dict(w=900, h=720, cam=(at[0] + side, at[1] - away - 18, 36 + at[2]), at=at, fov=fov, light=(-90, -110, 95))
+            parts.append(figure(style, r0 + k, f, 25 * i, 25 * k))
+    return parts, {"w": WIDE, "h": WIDE * 4 // 5, "from": ((.05 if name == "cottage" else .2) if free else FROM[0], *FROM[1:]), "light": LIGHT}
 
 
 def shot(name):
     with tempfile.TemporaryDirectory() as tmp:
-        parts = {}
-        shot_ = scene(name, lambda m, colour: parts.setdefault(colour, []).append(m))
-        files = []
-        for i, (colour, meshes) in enumerate(parts.items()):
-            trimesh.util.concatenate(meshes).export(f"{tmp}/{i}.stl")
-            files.append([f"{tmp}/{i}.stl", 0, 0, 0, colour])
-        json.dump([dict(shot_, out=f"{tmp}/out.png", scale=3, parts=files)], open(f"{tmp}/jobs.json", "w"), default=float)
-        subprocess.run(["node", f"{HERE}/../web/render.js", f"{tmp}/jobs.json"], check=True)
-        save(Image.open(f"{tmp}/out.png").convert("RGB"), name)
+        parts, job = scene(name)
+        job["parts"] = []
+        for i, p in enumerate(parts):
+            job["parts"].append(f"{tmp}/{i}.npz")
+            np.savez(job["parts"][-1], **p)
+        json.dump(dict(job, out=f"{tmp}/out.png"), open(f"{tmp}/job.json", "w"))
+        run = subprocess.run([os.environ.get("BPY", sys.executable), f"{HERE}/render.py", f"{tmp}/job.json"], capture_output=True, text=True)
+        if not os.path.exists(f"{tmp}/out.png"):
+            raise RuntimeError(name + run.stdout[-1500:] + run.stderr[-3000:])
+        im = Image.open(f"{tmp}/out.png").convert("RGB")
+        for size, folder in ((WIDE, ""), (SMALL, "small/")):
+            im.resize((size, round(im.height * size / im.width)), Image.LANCZOS).save(f"{HERE}/preview/{folder}{name}.jpg", quality=86, optimize=True, progressive=True)
+    print(name, flush=True)
 
 
 if __name__ == "__main__":
     os.makedirs(HERE + "/preview/small", exist_ok=True)
-    every = [n for n in FILLERS if n not in ("scarab_right", "well_right")] + list(TRAY_SHOTS) + ["bases", "bases_with_filler"] + list(GROUNDS)
-    names = sys.argv[1:] or every
-    with Pool(3) as pool:
-        list(pool.imap_unordered(shot, [n for n in names if n not in GROUNDS], 1))
-    with Pool() as pool:
-        for n in names:
-            if n in GROUNDS:
-                ground(n, pool)
-    print(len(names), "pictures")
+    every = [n for n in FILLERS if n not in ("scarab_right", "well_right")] + list(TRAY_SHOTS) + list(UNITS) + list(GROUNDS)
+    with Pool() as POOL:
+        for n in sys.argv[1:] or every:
+            shot(n)                         # Blender uses every core by itself

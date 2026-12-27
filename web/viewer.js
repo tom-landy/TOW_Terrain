@@ -5,25 +5,9 @@ import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/Buff
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const BASE = 25, FILES = 6, RANKS = 5, N = 112, GAP = 0.15;
-const SAND = new T.Color(0xcfa873), STONE = new T.Color(0xd9d0bd);
-const BARE = { track: new T.Color(0x7d5d3f), field: new T.Color(0x6b4a31), street: new T.Color(0x85837d),
-  paving: new T.Color(0xb3a78d), mud: new T.Color(0x8a6a4c), rock: new T.Color(0xa87345), forest: new T.Color(0x5f452c), path: new T.Color(0x6b4e33),
-  lane: new T.Color(0x7d5d3f), meadow: new T.Color(0x7d5d3f), stream: new T.Color(0x8a7355), farmyard: new T.Color(0x6e5038), flags: new T.Color(0x7d5d3f), burnt: new T.Color(0x4e4a47),
-  ruins: new T.Color(0xc49a64), bones: new T.Color(0xc49a64) }, GRASS = new T.Color(0x6d7a38);
-// Stones, water, straw, slabs, bricks and bones
-const SECOND = { meadow: new T.Color(0x9c9a92), stream: new T.Color(0x587d80), farmyard: new T.Color(0xc2a052), flags: new T.Color(0x9b978c), burnt: new T.Color(0x9c5238), ruins: new T.Color(0xc9bda0), bones: new T.Color(0xe6dcc2) };
-// Sand colour, or the ground where it shows: earth or cobbles, and grass
-const groundAt = (c, d, ground, bare, grass) => c.copy(SAND).lerp(d.copy(ground || SAND).lerp(GRASS, grass / 255), bare / 255);
-const colourAt = (c, d, style, bare, grass, extra) => {
-  groundAt(c, d, BARE[style], 255, grass);
-  if (extra) c.lerp(SECOND[style], extra / 255);
-  return c.lerp(SAND, 1 - bare / 255);
-};
-const BARK = new T.Color(0x82786a), NEEDLES = new T.Color(0x4f6238);
-FILLERS.tree_17.pine = 41;
-FILLERS.tree_25.pine = 38;
-FILLERS.apple_17.pine = 40;
-FILLERS.palm_14.pine = 46;   // height where the needles start
+const RIM = new T.Color(0x4a3a2d);      // dark painted sides
+const LINEAR = Float32Array.from({ length: 256 }, (_, i) => new T.Color().setRGB(i / 255, 0, 0, T.SRGBColorSpace).r);
+const colours = (bytes, n) => Float32Array.from({ length: n * 3 }, (_, i) => LINEAR[bytes[i]]);
 const $ = id => document.getElementById(id);
 const stage = $('stage');
 const number = (r, f) => (r - 1) * FILES + (f - 1) % FILES + 1;    // files 7 and 8 repeat 1 and 2
@@ -105,11 +89,10 @@ const get = async u => {
 };
 
 // One closed solid from a grid of heights. Skirts keep their own normals so edges stay crisp.
-function baseGeometry(h, bare, grass, extra, style) {
+function baseGeometry(h, rgb) {
   const at = i => GAP / 2 + (BASE - GAP) * i / (N - 1) - BASE / 2;
-  const p = [], ix = [], col = [], c = new T.Color(), d = new T.Color();
-  const paint = (i, side) => colourAt(c, d, style, bare[i], grass[i], side ? 0 : extra[i] || 0).toArray(col, col.length);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { p.push(at(i), at(j), h[j * N + i] / 1000); paint(j * N + i); }
+  const p = [], ix = [], col = Array.from(colours(rgb, N * N));
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) p.push(at(i), at(j), h[j * N + i] / 1000);
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
     const a = j * N + i;
     ix.push(a, a + 1, a + N + 1, a, a + N + 1, a + N);
@@ -123,7 +106,7 @@ function baseGeometry(h, bare, grass, extra, style) {
     const [a, b] = [ring[k], ring[k + 1]], n = p.length / 3;
     const za = h[a[1] * N + a[0]] / 1000, zb = h[b[1] * N + b[0]] / 1000;
     p.push(at(a[0]), at(a[1]), 0, at(b[0]), at(b[1]), 0, at(b[0]), at(b[1]), zb, at(a[0]), at(a[1]), za);
-    for (const q of [a, b, b, a]) paint(q[1] * N + q[0], true);
+    for (let q = 0; q < 4; q++) RIM.toArray(col, col.length);
     ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   const g = new T.BufferGeometry();
@@ -134,38 +117,19 @@ function baseGeometry(h, bare, grass, extra, style) {
   return g;
 }
 
-function fillerGeometry(buf, info) {
-  const [nv, nf] = new Uint32Array(buf, 0, 2);
-  const f = new Uint32Array(buf, 8, nf * 3), q = new Uint16Array(buf, 8 + nf * 12, nv * 3);
-  const p = new Float32Array(nv * 3);
-  for (let i = 0; i < nv * 3; i++) p[i] = q[i] / 600;
-  const stone = new Uint8Array(buf, 8 + nf * 12 + nv * 6, nv), col = new Float32Array(nv * 3), c = new T.Color();
-  const bare = new Uint8Array(buf, 8 + nf * 12 + nv * 7, nv);
-  const grass = new Uint8Array(buf, 8 + nf * 12 + nv * 8, nv), d = new T.Color();
-  for (let i = 0; i < nv; i++) groundAt(c, d, BARE[info.style], bare[i], grass[i]).lerp((info.style !== 'forest' || info === FILLERS.standing_stones) && !info.pine ? STONE : info.pine && p[i * 3 + 2] > info.pine ? NEEDLES : BARK, stone[i] / 255).toArray(col, i * 3);
-  let g = new T.BufferGeometry();
-  g.setAttribute('color', new T.BufferAttribute(col, 3));
-  g.setAttribute('position', new T.BufferAttribute(p, 3));
-  g.setIndex(new T.BufferAttribute(f, 1));
-  g.translate(-info.files * BASE / 2, -info.ranks * BASE / 2, 0);
-  g = g.toNonIndexed();                 // flat shading reads as cut stone
+// Points, faces and colours as web/make_data.py writes them
+function solid(buf, scale, dx, dy) {
+  const [nv, nf] = new Uint32Array(buf, 0, 2), at = 8 + nf * 12;
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(Float32Array.from(new Uint16Array(buf, at, nv * 3), v => v / scale), 3));
+  g.setAttribute('color', new T.BufferAttribute(colours(new Uint8Array(buf, at + nv * 6, nv * 3), nv), 3));
+  g.setIndex(new T.BufferAttribute(new Uint32Array(buf, 8, nf * 3), 1));
+  g.translate(-dx, -dy, 0);
   g.computeVertexNormals();
   return g;
 }
-
-function trayGeometry(buf, style, tray) {
-  const [nv, nf] = new Uint32Array(buf, 0, 2), at = 8 + nf * 12;
-  const p = Float32Array.from(new Uint16Array(buf, at, nv * 3), v => v / 250);
-  const [extra, bare, grass] = [6, 7, 8].map(k => new Uint8Array(buf, at + nv * k, nv));
-  const col = new Float32Array(nv * 3), c = new T.Color(), d = new T.Color();
-  for (let i = 0; i < nv; i++) colourAt(c, d, style, bare[i], grass[i], extra[i]).toArray(col, i * 3);
-  const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.BufferAttribute(p, 3));
-  g.setAttribute('color', new T.BufferAttribute(col, 3));
-  g.setIndex(new T.BufferAttribute(new Uint32Array(buf, 8, nf * 3), 1));
-  g.translate(-tray.width / 2, -tray.depth / 2, 0);
-  return toCreasedNormals(g, 0.9);      // smooth sand, crisp pockets
-}
+const fillerGeometry = (buf, info) => solid(buf, 600, info.files * BASE / 2, info.ranks * BASE / 2);
+const trayGeometry = (buf, tray) => toCreasedNormals(solid(buf, 250, tray.width / 2, tray.depth / 2), 0.9);      // smooth sand, crisp pockets
 
 // The unit menu's skirmish choices, and what each tray is called
 const TRAY_NAMES = { 10: 'Skirmish tray', spaced: 'Wide skirmish tray', 12: 'Skirmish tray for 12' };
@@ -360,19 +324,36 @@ function setup(onChange) {
 
 async function start(on) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
+  r.setClearColor(0, 0);
   r.setPixelRatio(Math.min(Math.max(devicePixelRatio, 2), 3));       // drawn at double size on an ordinary screen, so edges stay clean
   r.shadowMap.enabled = true;
+  r.toneMapping = T.ACESFilmicToneMapping;
+  r.toneMappingExposure = 1.05;
   const scene = new T.Scene();
-  scene.add(new T.HemisphereLight(0xbcd0ea, 0x8a5c36, 1.6));
-  const sun = new T.DirectionalLight(0xffe9cb, 3.3);
-  sun.position.set(-125, 22, 78);
-  const fill = new T.DirectionalLight(0xffe2c0, 0.9);
-  fill.position.set(-60, -160, 50);
-  sun.castShadow = true;
-  sun.shadow.mapSize.setScalar(Math.min(4096, r.capabilities.maxTextureSize));
-  Object.assign(sun.shadow.camera, { left: -170, right: 170, top: 170, bottom: -170, far: 480 });
-  sun.shadow.normalBias = 0.25;
-  scene.add(sun, fill);
+  const light = (colour, strength, reach) => {
+    const l = new T.DirectionalLight(colour, strength);
+    l.castShadow = true;
+    l.shadow.mapSize.setScalar(Math.min(reach, r.capabilities.maxTextureSize));
+    Object.assign(l.shadow.camera, { left: -170, right: 170, top: 170, bottom: -170, near: 20, far: 620 });
+    l.shadow.normalBias = 0.2;
+    l.shadow.bias = -0.0004;
+    scene.add(l);
+    return l;
+  };
+  // A low warm sun and a blue sky. While the view moves the sky is a plain wash of light. When it stops,
+  // it's drawn many times with the sun and sky light coming from slightly different places, and averaged.
+  // That gives soft shadows, and dark corners where little sky gets in.
+  const SUN = new T.Vector3(-105, -38, 62).setLength(300), SKY = 0xb4cdf5;
+  const sun = light(0xffe6c4, 5.0, 4096), sky = light(SKY, 0, 1024);
+  sun.position.copy(SUN);
+  const hemi = new T.HemisphereLight(SKY, 0x6b4a30, 1.0);
+  const rim = new T.DirectionalLight(0x9fc0ff, 0.9);
+  rim.position.set(105, 160, 70);
+  scene.add(hemi, rim);
+  const table = new T.Mesh(new T.PlaneGeometry(900, 900), new T.ShadowMaterial({ opacity: 0.55, color: 0x050a14 }));
+  table.position.z = -0.1;
+  table.receiveShadow = true;
+  scene.add(table);
 
   const cam = new T.PerspectiveCamera(32, 1, 2, 1500);
   cam.up.set(0, 0, 1);
@@ -384,18 +365,34 @@ async function start(on) {
   ctl.maxPolarAngle = 1.45;
   r.domElement.style.touchAction = 'pan-y';
 
-  const mat = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  // Painted look: slight patches of light and dark, and a fine grain
+  const grainy = m => {
+    m.onBeforeCompile = s => {
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vAt;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nvAt = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vAt;
+float hash3(vec3 p) { p = fract(p * .3183099 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float bumps(vec3 x) {
+  vec3 i = floor(x), f = fract(x); f = f * f * (3. - 2. * f);
+  return mix(mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x), mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x), mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y), f.z);
+}`).replace('#include <color_fragment>', `#include <color_fragment>
+float patchy = bumps(vAt * .17) * .6 + bumps(vAt * .5) * .4;
+diffuseColor.rgb *= mix(.76, 1.14, patchy) * mix(.84, 1.12, bumps(vAt * 5.));`);
+    };
+    return m;
+  };
+  const mat = () => grainy(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }));
   const shapes = {}, carved = {}, trays = {};
-  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), bare: new Uint8Array(b, N * N * 60, N * N * 30), grass: new Uint8Array(b, N * N * 90, N * N * 30), extra: new Uint8Array(b, N * N * 120), style: s, g: {} }));
-  const baseShape = (s, n) => s.g[n] ||= baseGeometry(...[s.h, s.bare, s.grass, s.extra].map(a => a.subarray((n - 1) * N * N, n * N * N)), s.style);
-  const trayShape = (k, s) => trays[k + s] ||= get(`trays/${k}_${s}.bin`).then(b => trayGeometry(b, s, TRAYS[k]));
+  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), rgb: new Uint8Array(b, N * N * 60), g: {} }));
+  const baseShape = (s, n) => s.g[n] ||= baseGeometry(s.h.subarray((n - 1) * N * N, n * N * N), s.rgb.subarray((n - 1) * N * N * 3, n * N * N * 3));
+  const trayShape = (k, s) => trays[k + s] ||= get(`trays/${k}_${s}.bin`).then(b => trayGeometry(b, TRAYS[k]));
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   // Plain 30 mm people, one to a base, for judging scale.
-  const limbs = [[1.5, 13, -1.9, 6.5], [1.5, 13, 1.9, 6.5], [3, 10, 0, 18.5], [1.1, 10, -4.4, 18], [1.1, 10, 4.4, 18]].map(([r, h, x, z]) =>
-    new T.CylinderGeometry(r, r * 0.9, h, 14).rotateX(Math.PI / 2).translate(x, 0, z));
-  const person = mergeGeometries([...limbs, new T.SphereGeometry(2.7, 18, 12).translate(0, 0, 27.3)]);
-  const grey = new T.MeshStandardMaterial({ color: 0x9fb0c6, roughness: 0.8 });
+  const person = await get('person.bin').then(b => solid(b, 600, 8, 5));
+  const grey = new T.MeshStandardMaterial({ color: 0x959ba4, roughness: 0.5 });
   let people = [];
   const populate = () => {
     for (const m of people) scene.remove(m);
@@ -410,7 +407,89 @@ async function start(on) {
 
   let parts = [], picked = null, turn = 0, aimed = false, zoom = 1, far = 300, down, shownUnit;
   const home = new T.Vector3();
-  const draw = () => r.render(scene, cam);
+
+  // Averaging while the view is still
+  const FRAMES = 48, still = matchMedia('(prefers-reduced-data: reduce)').matches ? 0 : FRAMES;
+  const buffer = () => new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: true });
+  const one = buffer(), sum = new T.WebGLRenderTarget(1, 1, { type: T.FloatType, depthBuffer: false, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  const averaging = r.extensions.has('EXT_color_buffer_float') && r.extensions.has('EXT_float_blend') && still;
+  const quad = (fragmentShader, uniforms, options) => {
+    const m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms, fragmentShader, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }', ...options }));
+    m.frustumCulled = false;
+    return m;
+  };
+  const adder = quad('varying vec2 at; uniform sampler2D map; void main() { gl_FragColor = texture2D(map, at); }', { map: { value: one.texture } },
+    { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor, toneMapped: false });
+  const shower = quad(`varying vec2 at; uniform sampler2D map; uniform float n;
+void main() {
+  vec4 c = texture2D(map, at) / n;
+  gl_FragColor = vec4(c.rgb / max(c.a, 1e-4), 1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  gl_FragColor = vec4(gl_FragColor.rgb * c.a, c.a);
+}`, { map: { value: sum.texture }, n: { value: 1 } }, { blending: T.NoBlending });
+  const flat = new T.Camera();
+  const spread = (i, base) => { let f = 1, v = 0; for (i++; i; i = Math.floor(i / base)) { f /= base; v += f * (i % base); } return v; };      // evenly scattered numbers
+  let count = 0, waiting = 0;
+  const lightsAt = i => {
+    if (i < 0) {                          // moving: one sun, plain sky
+      sun.position.copy(SUN);
+      sky.intensity = 0;
+      sky.castShadow = false;
+      hemi.intensity = 1.0;
+      return;
+    }
+    const a = spread(i, 2) * 2 * Math.PI, d = Math.sqrt(spread(i, 3)) * 16;       // the sun as a small disc
+    const side = new T.Vector3(0, 0, 1).cross(SUN).normalize(), up = SUN.clone().cross(side).normalize();
+    sun.position.copy(SUN).addScaledVector(side, Math.cos(a) * d).addScaledVector(up, Math.sin(a) * d);
+    const z = 0.3 + 0.7 * spread(i, 5), b = spread(i, 7) * 2 * Math.PI, k = Math.sqrt(1 - z * z);     // and any part of the sky
+    sky.position.set(k * Math.cos(b), k * Math.sin(b), z).multiplyScalar(300);
+    sky.intensity = 1.5;
+    sky.castShadow = true;
+    hemi.intensity = 0.25;
+  };
+  let began = 0, onScreen = true;
+  new IntersectionObserver(e => { onScreen = e[e.length - 1].isIntersecting; if (onScreen && count < still) draw(); }).observe(stage);
+  const settle = () => {
+    if (!onScreen) return;
+    if (!count) began = performance.now();
+    const w = r.domElement.width, h = r.domElement.height;
+    if (!count) {
+      one.setSize(w, h);
+      sum.setSize(w, h);
+      r.setRenderTarget(sum);
+      r.clear();
+    }
+    lightsAt(count);
+    cam.setViewOffset(w, h, spread(count, 2) - 0.5, spread(count, 3) - 0.5, w, h);       // a different part of each pixel, for clean edges
+    r.setRenderTarget(one);
+    r.clear();
+    r.render(scene, cam);
+    cam.clearViewOffset();
+    r.setRenderTarget(sum);
+    r.autoClear = false;
+    r.render(adder, flat);
+    r.autoClear = true;
+    r.setRenderTarget(null);
+    count++;
+    if (count >= 12) {                    // enough to look smooth
+      shower.material.uniforms.n.value = count;
+      r.render(shower, flat);
+    }
+    const slow = count >= 16 && performance.now() - began > 3000;        // good enough for a slow phone
+    if (count < still && !slow) waiting = requestAnimationFrame(settle);
+    else { count = still; document.documentElement.dataset.settled = 'yes'; }
+  };
+  const draw = () => {
+    cancelAnimationFrame(waiting);
+    clearTimeout(waiting);
+    count = 0;
+    delete document.documentElement.dataset.settled;
+    lightsAt(-1);
+    r.render(scene, cam);
+    if (averaging) waiting = setTimeout(settle, 140);
+  };
   const place = () => {
     const s = onTray() ? 1 : 1 + $('spread').value / 100;
     for (const m of parts) m.position.set(m.userData.home[0] * s, m.userData.home[1] * s, onTray() && m.userData.stand ? onTray().floor + $('spread').value * 0.5 : 0);
