@@ -17,6 +17,12 @@ header p{max-width:56ch;margin:0;color:#d4dbe7}
 #stage{height:min(66vh,620px);position:relative;cursor:grab}
 #stage:active{cursor:grabbing}
 #stage canvas{display:block}
+#zoom{position:absolute;top:12px;right:12px;display:grid;gap:6px;cursor:default}
+#zoom[hidden]{display:none}
+#zoom button{font:inherit;font-weight:600;min-width:44px;height:44px;padding:0 8px;color:var(--text);background:rgba(16,26,44,.8);border:1px solid #5b6f8f;border-radius:6px;cursor:pointer}
+#zoom button:disabled{opacity:.45;cursor:default}
+.touch{display:none}
+@media(hover:none) and (pointer:coarse){.mouse{display:none}.touch{display:inline}}
 #stage img{width:100%;height:100%;object-fit:cover;border-radius:8px}
 .bar{background:var(--night);border-block:1px solid var(--line)}
 .bar .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;min-height:68px;padding-block:12px}
@@ -85,7 +91,7 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
 <header>
   <div class="wrap">
     <h1>Tomb Kings bases and unit fillers</h1>
-    <div id="stage"><img src="preview/bases_with_filler.jpg" alt="A unit of 30 desert bases with the coffins filler in the middle"></div>
+    <div id="stage"><img src="preview/bases_with_filler.jpg" alt="A unit of 30 desert bases with the coffins filler in the middle"><div id="zoom" class="view3d" role="group" aria-label="Zoom" hidden><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out" disabled>−</button><button id="zoom-fit" type="button" disabled>Fit</button></div></div>
   </div>
 </header>
 <div class="bar" id="planner" hidden>
@@ -100,7 +106,7 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
     <label>Bases <select id="sand"></select></label>
     <label class="view3d" hidden><input type="checkbox" id="people">Show 30 mm figures</label>
     <label class="view3d" hidden><span id="spread-name">Spread out</span> <input type="range" id="spread" min="0" max="60" value="0"></label>
-    <div id="pick" class="view3d" aria-live="polite" hidden><span id="hint">Drag to rotate. Click a piece for its STL.</span><a id="get" download hidden></a></div>
+    <div id="pick" class="view3d" aria-live="polite" hidden><span id="hint">Drag to rotate. <span class="mouse">Ctrl + scroll to zoom, right-drag to move.</span><span class="touch">Pinch to zoom, two fingers to move.</span> Click a piece for its STL.</span><a id="get" download hidden></a></div>
   </div>
 </div>
 <main class="wrap">

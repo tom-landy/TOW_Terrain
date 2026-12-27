@@ -374,12 +374,13 @@ async function start(on) {
   sun.shadow.normalBias = 0.25;
   scene.add(sun, fill);
 
-  const cam = new T.PerspectiveCamera(32, 1, 5, 1500);
+  const cam = new T.PerspectiveCamera(32, 1, 2, 1500);
   cam.up.set(0, 0, 1);
   const ctl = new OrbitControls(cam, r.domElement);
   ctl.target.set(0, -4, 12);
   ctl.enablePan = false;
-  ctl.enableZoom = false;               // the page must still scroll over the viewer
+  ctl.enableZoom = false;               // the page must still scroll over the viewer, so zooming is done below
+  ctl.touches.TWO = null;
   ctl.maxPolarAngle = 1.45;
   r.domElement.style.touchAction = 'pan-y';
 
@@ -407,7 +408,8 @@ async function start(on) {
     }) : [];
   };
 
-  let parts = [], picked = null, turn = 0, aimed = false;
+  let parts = [], picked = null, turn = 0, aimed = false, zoom = 1, far = 300, down, shownUnit;
+  const home = new T.Vector3();
   const draw = () => r.render(scene, cam);
   const place = () => {
     const s = onTray() ? 1 : 1 + $('spread').value / 100;
@@ -430,15 +432,96 @@ async function start(on) {
     cam.aspect = w / h;
     const tall = theme() === 'woods' && !onTray();       // leave room for the treetops
     const dir = cam.position.clone().sub(ctl.target);
-    ctl.target.z = tall ? 32 : 12;
-    const d = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(1, 1.5 / cam.aspect) * (1 + $('spread').value / (onTray() ? 300 : 125));
+    home.set(0, -4, tall ? 32 : 12);
+    if (zoom === 1) ctl.target.copy(home);
+    far = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(1, 1.5 / cam.aspect) * (1 + $('spread').value / (onTray() ? 300 : 125));
     if (!aimed) dir.set(-0.42, -1, 0.62);
     aimed = true;
-    cam.position.copy(ctl.target).add(dir.setLength(d));
+    cam.position.copy(ctl.target).add(dir.setLength(far / zoom));
     cam.updateProjectionMatrix();
     ctl.update();
     draw();
   };
+
+  // Zoom. 1 shows the whole unit. Zooming in keeps the point under the cursor or fingers where it is.
+  const ray = new T.Raycaster();
+  const under = (x, y) => {
+    const b = r.domElement.getBoundingClientRect();
+    ray.setFromCamera(new T.Vector2((x - b.left) / b.width * 2 - 1, 1 - (y - b.top) / b.height * 2), cam);
+    return ray.intersectObjects(parts)[0];
+  };
+  const keepNear = () => {                // don't lose the unit off the edge of the view
+    const box = new T.Box3();
+    for (const m of parts) box.expandByObject(m);
+    const move = box.clampPoint(ctl.target, new T.Vector3()).sub(ctl.target);
+    ctl.target.add(move);
+    cam.position.add(move);
+  };
+  const zoomTo = (z, point) => {
+    z = Math.min(Math.max(z, 1), far / 45);
+    if (z < 1.02) z = 1;
+    const dir = cam.position.clone().sub(ctl.target);
+    if (z > zoom && point) ctl.target.sub(point).multiplyScalar(zoom / z).add(point);
+    if (z < zoom) ctl.target.lerp(home, 1 - (z - 1) / (zoom - 1));
+    zoom = z;
+    cam.position.copy(ctl.target).add(dir.setLength(far / z));
+    if (z > 1) keepNear();
+    ctl.enablePan = z > 1;
+    $('zoom-out').disabled = $('zoom-fit').disabled = z === 1;
+    $('zoom-in').disabled = z >= far / 45 - 1e-6;
+    ctl.update();
+    draw();
+  };
+  const step = k => {
+    if (k > 1 && picked && picked.userData.name !== 'the tray') {      // go to the piece that was clicked
+      const c = new T.Box3().setFromObject(picked).getCenter(new T.Vector3()).sub(ctl.target);
+      ctl.target.add(c);
+      cam.position.add(c);
+      return zoomTo(zoom * k);
+    }
+    const b = r.domElement.getBoundingClientRect(), hit = under(b.left + b.width / 2, b.top + b.height / 2);
+    zoomTo(zoom * k, hit && hit.point);
+  };
+  $('zoom-in').addEventListener('click', () => step(1.5));
+  $('zoom-out').addEventListener('click', () => step(1 / 1.5));
+  $('zoom-fit').addEventListener('click', () => zoomTo(1));
+  const zoomAt = (z, x, y) => { const hit = z > zoom && under(x, y); zoomTo(z, hit ? hit.point : null); };
+  r.domElement.addEventListener('wheel', e => {                       // a trackpad pinch arrives as Ctrl + scroll
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    const by = e.deltaY * (e.deltaMode ? 16 : 1);
+    zoomAt(zoom * Math.exp(-Math.max(-60, Math.min(60, by)) * 0.006), e.clientX, e.clientY);
+  }, { passive: false });
+  let pinch = null;
+  const fingers = t => ({ d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY), x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
+  r.domElement.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    pinch = fingers(e.touches);
+    down = null;
+  }, { passive: false });
+  r.domElement.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    if (e.cancelable) e.preventDefault();
+    const now = fingers(e.touches);
+    if (zoom > 1) {                       // two fingers also slide the view
+      const mm = 2 * far / zoom * Math.tan(cam.fov * Math.PI / 360) / stage.clientHeight;
+      const move = new T.Vector3().setFromMatrixColumn(cam.matrix, 0).multiplyScalar((pinch.x - now.x) * mm)
+        .addScaledVector(new T.Vector3().setFromMatrixColumn(cam.matrix, 1), (now.y - pinch.y) * mm);
+      ctl.target.add(move);
+      cam.position.add(move);
+      cam.updateMatrixWorld();
+    }
+    zoomAt(zoom * now.d / pinch.d, now.x, now.y);
+    pinch = now;
+  }, { passive: false });
+  for (const n of ['touchend', 'touchcancel']) r.domElement.addEventListener(n, () => { pinch = null; });
+  if (!('ontouchstart' in window)) {      // a trackpad pinch in Safari on a Mac
+    let from = 1;
+    r.domElement.addEventListener('gesturestart', e => { e.preventDefault(); from = zoom; });
+    r.domElement.addEventListener('gesturechange', e => { e.preventDefault(); zoomAt(from * e.scale, e.clientX, e.clientY); });
+  }
+
   const show = async () => {
     const p = plan(), mine = ++turn, sand = await sandOf($('sand').value);
     const at = (f, k) => [(f - 1 + k[0] / 2 - p.files / 2) * BASE, (k[2] - 1 + k[1] / 2 - p.ranks / 2) * BASE];
@@ -462,21 +545,20 @@ async function start(on) {
     for (const m of parts) { scene.remove(m); m.material.dispose(); }
     parts = next;
     for (const m of parts) { m.castShadow = m.receiveShadow = true; scene.add(m); }
+    const unit = $('unit').value + $('filler').value;
+    if (unit !== shownUnit) zoomTo(1);    // changing only the ground keeps you where you were
+    shownUnit = unit;
     place();
     document.documentElement.dataset.viewer = $('unit').value + (onTray() ? '' : $('filler').value) + $('sand').value;
   };
 
-  const ray = new T.Raycaster();
-  let down;
   r.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; });
   r.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
-    const b = r.domElement.getBoundingClientRect();
-    ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
-    const hit = ray.intersectObjects(parts)[0];
+    const hit = under(e.clientX, e.clientY);
     pick(hit ? hit.object : null);
   });
-  ctl.addEventListener('change', draw);
+  ctl.addEventListener('change', () => { if (zoom > 1) keepNear(); draw(); });
   $('spread').addEventListener('input', place);
   $('people').addEventListener('change', () => { populate(); draw(); });
   on.change = () => show().catch(e => console.warn(e));
