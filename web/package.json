@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "bundle": "esbuild viewer.js --bundle --minify --format=esm --legal-comments=eof --outfile=../site/viewer.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}

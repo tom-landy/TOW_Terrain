@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolling sand: Tomb Kings bases and unit filler</title>
+<meta name="description" content="30 separate 25 mm bases that rank up into rolling dunes, and a unit filler that drops into them. Free STLs for FDM printing.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231b2a41'/><path d='M0 12q4-6 8-2t8-3v9H0z' fill='%23d9ae6c'/></svg>">
+<style>
+:root{--night:#17243a;--deep:#101a2b;--line:#33445f;--text:#eef1f6;--soft:#b3bfd1;--sand:#e6bd7c}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--deep);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1080px;margin:auto;padding:0 20px}
+header{background:linear-gradient(#17243a,#2b3a55 70%,#4b4a5b);padding-top:36px}
+h1{font-size:clamp(2.1rem,6vw,3.6rem);line-height:1.05;letter-spacing:-.025em;margin:0 0 12px;text-wrap:balance}
+header p{max-width:56ch;margin:0;color:#d4dbe7}
+#stage{height:min(66vh,620px);position:relative;cursor:grab}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block}
+#stage img{width:100%;height:100%;object-fit:cover;border-radius:8px}
+.bar{background:var(--night);border-block:1px solid var(--line)}
+.bar .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;min-height:68px;padding-block:12px}
+label{display:flex;gap:10px;align-items:center;min-height:44px}
+input{accent-color:var(--sand)}
+input[type=checkbox]{width:20px;height:20px}
+input[type=range]{width:150px}
+#pick{margin-left:auto;color:var(--soft)}
+a{color:var(--sand)}
+:focus-visible{outline:2px solid var(--sand);outline-offset:3px}
+section{padding:48px 0 0}
+h2{font-size:1.6rem;letter-spacing:-.015em;margin:0 0 14px}
+.files{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.files li{display:grid;grid-template-columns:1fr auto;gap:4px 24px;align-items:center;padding:16px 0;border-bottom:1px solid var(--line)}
+.files b{display:block}
+.files span{color:var(--soft)}
+.btn{background:var(--sand);color:#1d1406;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:6px;white-space:nowrap}
+.btn:hover{background:#f3d199}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px 48px}
+.two p{margin:0 0 12px;color:#d4dbe7}
+h3{margin:0 0 6px;font-size:1.1rem}
+footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
+@media(max-width:560px){#pick{margin-left:0;width:100%}.files li{grid-template-columns:1fr}.btn{text-align:center;margin-top:8px}#stage{height:44vh}}
+</style>
+<header>
+  <div class="wrap">
+    <h1>Rank them up and the desert joins</h1>
+    <p>Thirty separate 25 mm bases that form rolling dunes when the unit is together, and a fallen king that fills the space of six models.</p>
+    <div id="stage"><img src="preview/bases_with_filler.jpg" alt="The ranked sand bases with a half-buried skull statue and a leaning obelisk among the dunes"></div>
+  </div>
+</header>
+<div class="bar" id="controls" hidden>
+  <div class="wrap">
+    <label><input type="checkbox" id="filler" checked> Unit filler</label>
+    <label>Pull apart <input type="range" id="spread" min="0" max="60" value="0"></label>
+    <div id="pick" aria-live="polite"><span id="hint">Drag to turn. Tap a piece to get its file.</span><a id="get" download hidden></a></div>
+  </div>
+</div>
+<main class="wrap">
+  <section>
+    <h2>Files</h2>
+    <ul class="files">
+      <li><div><b>Unit filler</b><span>75 x 50 mm, 61 mm tall. Goes in ranks 2 and 3, files 2 to 4.</span></div><a class="btn" download href="stl/filler_75x50_fallen_king.stl">Download STL, 9 MB</a></li>
+      <li><div><b>24 bases around the filler</b><span>One plate, already standing on edge for printing.</span></div><a class="btn" download href="stl/plate_24_bases_around_filler.stl">Download STL, 8 MB</a></li>
+      <li><div><b>The other 6 bases</b><span>Swap these in when you run the unit without the filler.</span></div><a class="btn" download href="stl/plate_6_bases_under_filler.stl">Download STL, 2 MB</a></li>
+    </ul>
+  </section>
+  <section>
+    <h2>Printing</h2>
+    <div class="two">
+      <div><h3>Bases: standing on edge</h3><p>0.16 mm layers, 4 mm brim, no supports. Printed flat, shallow dunes come out as contour-map steps.</p></div>
+      <div><h3>Filler: upright</h3><p>0.12 mm layers or adaptive layer height, no supports.</p></div>
+      <div><h3>Check the fit first</h3><p>Each base is 24.85 mm wide to leave a little clearance. Print two neighbours before the full plate.</p></div>
+      <div><h3>Finding each base's place</h3><p>Undersides are engraved with rank, file and an arrow to the front. The round recess takes a 5 x 2 mm magnet.</p></div>
+    </div>
+  </section>
+  <footer>Unofficial fan-made terrain. Not affiliated with or endorsed by Games Workshop. <a href="https://github.com/tom-landy/TOW_Terrain">Source and settings on GitHub</a></footer>
+</main>
+<script type="module" src="viewer.js"></script>
+</html>
