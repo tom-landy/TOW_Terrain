@@ -203,4 +203,4 @@ constants at the top of `sand.py` (dune height, ripple depth, tilt) or
 
 ## Pictures
 
-`python3 make_previews.py` redraws every picture in `preview/` at 2400 px wide, with 900 px copies in `preview/small/`. Add names to redraw only those, for example `python3 make_previews.py jackal ground_lane`.
+`python3 make_previews.py` redraws every picture in `preview/` at 2400 px wide, with 900 px copies in `preview/small/`. It needs Blender from PyPI (`pip install bpy`) and takes about 80 seconds a picture without a graphics card. Add names to redraw only those, for example `python3 make_previews.py jackal ground_lane`. The colours are in `paint.py`.
