@@ -1,0 +1,44 @@
+{
+ "king": {
+  "stl": "filler_75x50_fallen_king.stl",
+  "files": 3,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3
+ },
+ "scarab": {
+  "stl": "filler_50x50_scarab.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3
+ },
+ "scarab_right": {
+  "stl": "filler_50x50_scarab_files_6-7.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 6,
+  "rank": 3
+ },
+ "gate": {
+  "stl": "filler_75x50_tomb_gate.stl",
+  "files": 3,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3
+ },
+ "columns": {
+  "stl": "filler_100x50_columns.stl",
+  "files": 4,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3
+ },
+ "pyramid": {
+  "stl": "filler_100x75_pyramid.stl",
+  "files": 4,
+  "ranks": 3,
+  "file": 3,
+  "rank": 3
+ }
+}

@@ -2,8 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tomb Kings desert bases and unit filler</title>
-<meta name="description" content="Free STLs for a 30-model Tomb Kings unit: 25 mm sand dune bases and a 75 x 50 mm unit filler. Made for FDM printers.">
+<title>Tomb Kings desert bases and unit fillers</title>
+<meta name="description" content="Free STLs for Tomb Kings units of 20, 30 and 40: 25 mm sand dune bases and five unit fillers. Made for FDM printers.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231b2a41'/><path d='M0 12q4-6 8-2t8-3v9H0z' fill='%23d9ae6c'/></svg>">
 <style>
 :root{--night:#17243a;--deep:#101a2b;--line:#33445f;--text:#eef1f6;--soft:#b3bfd1;--sand:#e6bd7c}
@@ -22,7 +22,7 @@ header p{max-width:56ch;margin:0;color:#d4dbe7}
 .bar .wrap{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;min-height:68px;padding-block:12px}
 label{display:flex;gap:10px;align-items:center;min-height:44px}
 input{accent-color:var(--sand)}
-input[type=checkbox]{width:20px;height:20px}
+select{font:inherit;color:var(--text);background:var(--deep);border:1px solid #5b6f8f;border-radius:6px;padding:8px 10px;max-width:100%}
 input[type=range]{width:150px}
 #pick{margin-left:auto;color:var(--soft)}
 a{color:var(--sand)}
@@ -34,43 +34,76 @@ h2{font-size:1.6rem;letter-spacing:-.015em;margin:0 0 14px}
 .files b{display:block}
 .files span{color:var(--soft)}
 .btn{background:var(--sand);color:#1d1406;text-decoration:none;font-weight:600;padding:11px 18px;border-radius:6px;white-space:nowrap}
+button.btn{font:inherit;font-weight:600;border:0;cursor:pointer}
+.btn:disabled{opacity:.7}
 .btn:hover{background:#f3d199}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px 48px}
 .two p{margin:0 0 12px;color:#d4dbe7}
+.order{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:28px 56px;align-items:start}
+.order p,section>p{margin:0 0 14px;max-width:62ch;color:#d4dbe7}
+#map{display:grid;grid-template-columns:repeat(var(--files,6),1fr);gap:3px;max-width:calc(var(--files,6)*56px)}
+#map span{aspect-ratio:1;display:grid;place-items:center;background:var(--sand);color:#1d1406;font-weight:600;font-variant-numeric:tabular-nums;border-radius:3px}
+#map .by{background:#33445f;color:var(--text)}
+.order .front{text-align:center;max-width:calc(var(--files,6)*56px);margin:8px 0 0;color:var(--soft)}
+.cards{list-style:none;margin:22px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:32px 24px}
+.cards li{display:flex;flex-direction:column;align-items:flex-start}
+.cards img{width:100%;height:auto;border-radius:6px;margin-bottom:14px}
+.cards p{margin:0 0 14px;color:var(--soft);flex:1}
 h3{margin:0 0 6px;font-size:1.1rem}
 footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
 @media(max-width:560px){#pick{margin-left:0;width:100%}.files li{grid-template-columns:1fr}.btn{text-align:center;margin-top:8px}#stage{height:44vh}}
 </style>
 <header>
   <div class="wrap">
-    <h1>Tomb Kings desert bases and unit filler</h1>
-    <p>A set of 30 square bases, 25 mm each, for a unit 6 wide and 5 deep. The dunes carry on from one base to the next. The statue is a unit filler and takes the place of 6 models.</p>
+    <h1>Tomb Kings desert bases and unit fillers</h1>
     <div id="stage"><img src="preview/bases_with_filler.jpg" alt="All the bases together, with a half-buried skull statue and a leaning obelisk in the middle"></div>
   </div>
 </header>
-<div class="bar" id="controls" hidden>
+<div class="bar" id="planner" hidden>
   <div class="wrap">
-    <label><input type="checkbox" id="filler" checked> Unit filler</label>
-    <label>Spread out <input type="range" id="spread" min="0" max="60" value="0"></label>
-    <div id="pick" aria-live="polite"><span id="hint">Drag to rotate. Click a piece for its STL.</span><a id="get" download hidden></a></div>
+    <label>Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option></select></label>
+    <label>Filler <select id="filler"></select></label>
+    <label class="view3d" hidden>Spread out <input type="range" id="spread" min="0" max="60" value="0"></label>
+    <div id="pick" class="view3d" aria-live="polite" hidden><span id="hint">Drag to rotate. Click a piece for its STL.</span><a id="get" download hidden></a></div>
   </div>
 </div>
 <main class="wrap">
+  <section class="order">
+    <div>
+      <h2>Which base goes where</h2>
+      <p>Every base has a number on the bottom and an arrow pointing to the front of the unit. Number 1 goes at the front left as you face the unit. This is the order for the unit you picked, with the front rank at the bottom.</p>
+      <p id="count"></p>
+      <button class="btn" id="plate" type="button">Download the bases as one plate</button>
+    </div>
+    <div><div id="map"></div><p class="front">Front</p></div>
+  </section>
   <section>
-    <h2>Files</h2>
+    <h2>Unit fillers</h2>
+    <p>Each filler has the numbers of the bases it replaces on the bottom, so it goes in the same place every time. They all start at the third rank, so the front two ranks are always models.</p>
+    <ul class="cards">
+      <li><img src="preview/king.jpg" alt="Fallen king unit filler" loading="lazy" width="900" height="720"><h3>Fallen king</h3><p>75 x 50 mm, 55 mm tall. 6 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_75x50_fallen_king.stl">Download STL</a></li>
+      <li><img src="preview/scarab.jpg" alt="Scarab altar unit filler" loading="lazy" width="900" height="720"><h3>Scarab altar</h3><p>50 x 50 mm, 27 mm tall. 4 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_50x50_scarab.stl">Download STL</a></li>
+      <li><img src="preview/gate.jpg" alt="Tomb gate unit filler" loading="lazy" width="900" height="720"><h3>Tomb gate</h3><p>75 x 50 mm, 45 mm tall. 6 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_75x50_tomb_gate.stl">Download STL</a></li>
+      <li><img src="preview/columns.jpg" alt="Broken columns unit filler" loading="lazy" width="900" height="720"><h3>Broken columns</h3><p>100 x 50 mm, 55 mm tall. 8 models. Fits units of 30 and 40.</p><a class="btn" download href="stl/filler_100x50_columns.stl">Download STL</a></li>
+      <li><img src="preview/pyramid.jpg" alt="Pyramid unit filler" loading="lazy" width="900" height="720"><h3>Pyramid</h3><p>100 x 75 mm, 45 mm tall. 12 models. Fits units of 40.</p><a class="btn" download href="stl/filler_100x75_pyramid.stl">Download STL</a></li>
+    </ul>
+    <p>In a unit of 40 you can also put a scarab next to the king or the gate. It goes further to the right, so it needs <a download href="stl/filler_50x50_scarab_files_6-7.stl">its own STL</a>.</p>
+  </section>
+  <section>
+    <h2>All the bases</h2>
     <ul class="files">
-      <li><div><b>Unit filler</b><span>75 x 50 mm and 57 mm tall. It goes in ranks 2 and 3, files 2 to 4, counting from the left as you face the unit.</span></div><a class="btn" download href="stl/filler_75x50_fallen_king.stl">Download STL, 9 MB</a></li>
-      <li><div><b>24 bases around the filler</b><span>All on one plate, already turned on edge for printing.</span></div><a class="btn" download href="stl/plate_24_bases_around_filler.stl">Download STL, 8 MB</a></li>
-      <li><div><b>The other 6 bases</b><span>You only need these if you want to use the unit without the filler.</span></div><a class="btn" download href="stl/plate_6_bases_under_filler.stl">Download STL, 2 MB</a></li>
+      <li><div><b>Unit of 20</b><span>5 wide, 4 deep.</span></div><a class="btn" download href="stl/plate_unit_of_20.stl">Download plate</a></li>
+      <li><div><b>Unit of 30</b><span>6 wide, 5 deep. Bases 1 to 30.</span></div><a class="btn" download href="stl/plate_unit_of_30.stl">Download plate</a></li>
+      <li><div><b>10 more for a unit of 40</b><span>8 wide, 5 deep. Print these as well as the 30.</span></div><a class="btn" download href="stl/plate_extra_10_for_unit_of_40.stl">Download plate</a></li>
     </ul>
   </section>
   <section>
     <h2>Printing</h2>
     <div class="two">
       <div><h3>Bases</h3><p>Print them on edge, the way they load. Use 0.16 mm layers and a 4 mm brim. They don't need supports. If you print them flat you will see layer lines all over the sand.</p></div>
-      <div><h3>Filler</h3><p>Print it upright at 0.12 mm layers, or use adaptive layers. It doesn't need supports.</p></div>
+      <div><h3>Fillers</h3><p>Print them upright at 0.12 mm layers, or use adaptive layers. They don't need supports. The beam on the broken columns is a 10 mm bridge.</p></div>
       <div><h3>Test the fit</h3><p>The bases are 24.85 mm wide so they aren't too tight side by side. Printers vary, so print two that sit next to each other before you do the whole plate.</p></div>
-      <div><h3>Which base goes where</h3><p>The rank and file numbers are on the bottom of each base, with an arrow pointing to the front of the unit. The hole is for a 5 x 2 mm magnet.</p></div>
+      <div><h3>Magnets</h3><p>The hole in the bottom is for a 5 x 2 mm magnet.</p></div>
     </div>
   </section>
   <footer>Fan made. Not affiliated with or endorsed by Games Workshop. <a href="https://github.com/tom-landy/TOW_Terrain">Source files on GitHub</a></footer>

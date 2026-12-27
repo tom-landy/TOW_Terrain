@@ -3,6 +3,7 @@ import glob, os
 import numpy as np, trimesh
 from sand import *
 from make_bases import OUT, GAP
+from make_filler import FILLERS
 
 def overhang(m, lim=50):
     """Area leaning more than lim degrees past vertical, bed face excluded."""
@@ -13,7 +14,7 @@ def overhang(m, lim=50):
 tiles, bad = {}, []
 for p in sorted(glob.glob(OUT + "/bases/*.stl")):
     m = trimesh.load(p)
-    r, f = int(p[-11]), int(p[-5])
+    n = int(p[-6:-4]); r, f = (n - 1) // FILES + 1, (n - 1) % FILES + 1
     if not (m.is_watertight and m.volume > 0 and m.body_count == 1): bad.append(p)
     o, a = overhang(m)
     w = m.copy(); w.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
@@ -42,12 +43,16 @@ for r in range(RANKS):
         c = np.linalg.lstsq(np.c_[X[k], Y[k], np.ones(k.sum())], z[k], rcond=None)[0]
         tilt.append(np.degrees(np.arctan(np.hypot(*c[:2]))))
 print("standing spot tilt: median %.1f, worst %.1f deg" % (np.median(tilt), max(tilt)))
-fl = trimesh.load(OUT + "/filler_75x50_fallen_king.stl")
-o, a = overhang(fl, 55)
-print("filler", fl.extents.round(2), "watertight", fl.is_watertight, "bodies", fl.body_count,
-      "volume %.0f cm3, overhang share %.1f%%" % (fl.volume / 1000, 100 * o / a))
-v = fl.vertices - fl.bounds[0]; k = (v[:, 1] < .03) & (v[:, 2] > 1)
-q = v[k]; q = q[np.argsort(q[:, 0])]
-xs = np.linspace(1, 74, 300)
-want = sand_height(xs + BASE, np.full(300, BASE + GAP / 2))
-print("filler front rim vs dune field: worst %.3f mm" % np.abs(np.interp(xs + .0, q[:, 0] + GAP / 2, q[:, 2]) - want).max())
+for name, (fn, files, ranks, f0, r0, *_) in FILLERS.items():
+    fl = trimesh.load(f"{OUT}/{fn}.stl")
+    o, a = overhang(fl, 55)
+    v = fl.vertices - fl.bounds[0]
+    worst = 0
+    for ax, (n, org, other) in enumerate([(files, (f0 - 1) * BASE, (r0 - 1) * BASE), (ranks, (r0 - 1) * BASE, (f0 - 1) * BASE)]):
+        k = (np.abs(v[:, 1 - ax]) < .03) & (v[:, 2] > 1.5)
+        q = v[k]; q = q[np.argsort(q[:, ax])]
+        t = np.linspace(1, n * BASE - 1, 300)
+        want = sand_height(t + org, np.full(300, other + GAP / 2)) if ax == 0 else sand_height(np.full(300, other + GAP / 2), t + org)
+        worst = max(worst, np.abs(np.interp(t, q[:, ax] + GAP / 2, q[:, 2]) - want).max())
+    ok = fl.is_watertight and fl.body_count == 1
+    print("%-13s %-22s solid %s  %.0f cm3  overhang %.1f%%  rim error %.3f mm" % (name, fl.extents.round(1), ok, fl.volume / 1000, 100 * o / a, worst))

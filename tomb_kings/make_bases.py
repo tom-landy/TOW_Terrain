@@ -9,9 +9,17 @@ GAP = 0.15         # total clearance per base, so ranks do not creep wider
 STEP = 0.3         # surface sampling
 MAGNET_D, MAGNET_H = 5.2, 2.2   # for a 5 x 2 mm disc. MAGNET_D = 0 to omit
 OUT = os.path.join(os.path.dirname(__file__), "stl")
-FILLER = {(r, f) for r in (2, 3) for f in (2, 3, 4)}  # bases it replaces
 
-SEG = {"1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc"}
+SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd",
+       "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg"}
+
+
+def number(rank, file):
+    """1 is front left as you face the unit; count right, then back a rank.
+
+    The dunes repeat every 6 files, so files 7 and 8 are second copies of 1 and 2.
+    """
+    return (rank - 1) * FILES + (file - 1) % FILES + 1
 
 
 def man(v, f):
@@ -43,7 +51,7 @@ def box(x0, y0, x1, y1, z0, z1):
     return m3.Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate([x0, y0, z0])
 
 
-def digit(ch, x, y, w=2.6, h=4.6, t=0.8):
+def digit(ch, x, y, w=3.4, h=5.6, t=0.9):
     m = h / 2
     s = {"a": (0, h - t, w, h), "d": (0, 0, w, t), "g": (0, m - t / 2, w, m + t / 2),
          "f": (0, m - t / 2, t, h), "b": (w - t, m - t / 2, w, h),
@@ -51,9 +59,11 @@ def digit(ch, x, y, w=2.6, h=4.6, t=0.8):
     return [box(x + s[k][0], y + s[k][1], x + s[k][2], y + s[k][3], -1, 0.5) for k in SEG[ch]]
 
 
-def underside(rank, file):
-    """rank-file, readable from below, with an arrow to the unit's front."""
-    parts = digit(str(rank), -5.2, 0) + digit(str(file), 2.6, 0) + [box(-1, 1.9, 1, 2.7, -1, .5)]
+def underside(n):
+    """The base's number, readable from below, with an arrow to the unit's front."""
+    s = str(n)
+    x0 = -(len(s) * 4.8 - 1.4) / 2
+    parts = [b for i, ch in enumerate(s) for b in digit(ch, x0 + 4.8 * i, 0)]
     # x mirrored so it reads correctly once the base is turned over
     text = m3.Manifold.batch_boolean(parts, m3.OpType.Add).mirror([1, 0, 0]).translate([0, 4.6, 0])
     arrow = m3.Manifold.extrude(m3.CrossSection([[(-2.2, -7), (0, -10), (2.2, -7)]]), 1.5).translate([0, 0, -1])
@@ -70,7 +80,7 @@ def base(rank, file):
     s = np.linspace(GAP / 2, BASE - GAP / 2, n)
     X, Y = np.meshgrid(x0 + s, y0 + s)
     m = heightfield(s - BASE / 2, s - BASE / 2, sand_height(X, Y))
-    return m - underside(rank, file)
+    return m - underside(number(rank, file))
 
 
 def on_edge(m):
@@ -94,11 +104,13 @@ def plate(ms, cols, path, gap=7.0):
 
 if __name__ == "__main__":
     os.makedirs(OUT + "/bases", exist_ok=True)
-    a, b = [], []
+    made = {}
     for r in range(1, RANKS + 1):
         for f in range(1, FILES + 1):
-            m = on_edge(base(r, f).simplify(0.012))
-            tri(m).export(f"{OUT}/bases/base_rank{r}_file{f}.stl")
-            (b if (r, f) in FILLER else a).append(m)
-    plate(a, 6, OUT + "/plate_24_bases_around_filler.stl")
-    plate(b, 6, OUT + "/plate_6_bases_under_filler.stl")
+            n = number(r, f)
+            made[n] = on_edge(base(r, f).simplify(0.012))
+            tri(made[n]).export(f"{OUT}/bases/base_{n:02d}.stl")
+    unit = lambda files, ranks: [made[number(r, f)] for r in ranks for f in files]
+    plate(unit(range(1, 6), range(1, 5)), 5, OUT + "/plate_unit_of_20.stl")
+    plate(unit(range(1, 7), range(1, 6)), 6, OUT + "/plate_unit_of_30.stl")
+    plate(unit((7, 8), range(1, 6)), 5, OUT + "/plate_extra_10_for_unit_of_40.stl")

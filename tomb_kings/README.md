@@ -1,28 +1,54 @@
-# Tomb Kings desert bases and unit filler
+# Tomb Kings desert bases and unit fillers
 
-A set of 30 square bases, 25 mm each, for a unit 6 wide and 5 deep. The dunes
-carry on from one base to the next. There is also a 75 x 50 mm unit filler that
-takes the place of 6 models.
+Square 25 mm bases for units of 20, 30 and 40, with dunes that carry on from one
+base to the next, and five unit fillers that fit into them.
 
 ![bases](preview/bases.jpg)
 ![with filler](preview/bases_with_filler.jpg)
 
-## Files
+## Bases
 
-- `stl/filler_75x50_fallen_king.stl`: the unit filler. It goes in ranks 2-3, files 2-4.
-- `stl/plate_24_bases_around_filler.stl`: the bases you need if you use the filler.
-- `stl/plate_6_bases_under_filler.stl`: the other 6, if you don't.
-- `stl/bases/`: all 30 bases as separate files.
+Each base has a number on the bottom and an arrow pointing to the front of the
+unit. Number 1 goes at the front left as you face the unit, then count to the
+right and back a rank at a time:
 
-The rank and file numbers are on the bottom of each base (`2-5` is rank 2, file
-5), with an arrow pointing to the front of the unit. File 1 is on the left as you
-face the unit. The hole is for a 5 x 2 mm magnet.
+    25 26 27 28 29 30
+    19 20 21 22 23 24
+    13 14 15 16 17 18
+     7  8  9 10 11 12
+     1  2  3  4  5  6     front
+
+- Unit of 20 (5 x 4): leave out the right-hand file and the back rank, so 1-5,
+  7-11, 13-17 and 19-23. `stl/plate_unit_of_20.stl`
+- Unit of 30 (6 x 5): all of them. `stl/plate_unit_of_30.stl`
+- Unit of 40 (8 x 5): all 30, plus second copies of 1, 2, 7, 8, 13, 14, 19, 20, 25
+  and 26 on the right. `stl/plate_extra_10_for_unit_of_40.stl`
+
+Single bases are in `stl/bases/`. The website can make a plate with only the bases
+you need for the filler you picked. The hole is for a 5 x 2 mm magnet.
+
+## Unit fillers
+
+They all start at the third rank, so the front two ranks are always models. The
+numbers of the bases they replace are on the bottom.
+
+| Filler | Models | Size | Replaces | Fits units of |
+|---|---|---|---|---|
+| Scarab altar | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Fallen king | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+| Tomb gate | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+| Broken columns | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
+| Pyramid | 12 | 100 x 75 mm | 15-18, 21-24, 27-30 | 40 |
+
+In a unit of 40, `filler_50x50_scarab_files_6-7.stl` can go next to the king or the
+gate.
 
 ## Printing (0.4 mm nozzle, no supports)
 
 - Bases: print them on edge, the way they load, at 0.16 mm layers with a 4 mm
   brim. If you print them flat you will see layer lines all over the sand.
-- Filler: print it upright at 0.12 mm layers, or use adaptive layers.
+- Fillers: print them upright at 0.12 mm layers, or use adaptive layers. The beam on
+  the broken columns is a 10 mm bridge.
 - Print two bases that sit next to each other first. If they are too tight, raise
   `GAP` in `make_bases.py`.
 
@@ -33,6 +59,3 @@ constants at the top of `sand.py` (dune height, ripple depth, tilt) or
 `make_bases.py` (clearance, magnet size), then:
 
     python3 make_bases.py && python3 make_filler.py && python3 check.py
-
-The pattern repeats, so you can put a second set next to the first and the dunes
-still line up.
