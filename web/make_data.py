@@ -10,7 +10,7 @@ from make_filler import FILLERS, style_of
 from sculpt import Grid
 import make_tray as tray
 
-N = 84                                   # samples per side, 16-bit heights in 1/1000 mm
+N = 112                                  # samples per side, 16-bit heights in 1/1000 mm
 s = np.linspace(GAP / 2, BASE - GAP / 2, N)
 X, Y = np.meshgrid(s, s)
 os.makedirs(os.path.join(R, "site/sand"), exist_ok=True)
@@ -30,7 +30,7 @@ info = {}
 for name, (fn, files, ranks, file0, rank0, _h, _s, drift, *more) in FILLERS.items():
     m = trimesh.load(os.path.join(R, f"tomb_kings/stl/{fn}.stl"))
     v, f = m.vertices.astype("f4"), m.faces
-    goal = 65000 if files * ranks > 1 else 30000
+    goal = 130000 if files * ranks > 1 else 50000
     if len(f) > goal:
         v, f = fast_simplification.simplify(v, f, target_count=goal)
     with open(os.path.join(R, f"site/fillers/{name}.bin"), "wb") as o:   # counts, u32 faces, u16 xyz in 1/600 mm, u8 stone, u8 bare ground, u8 grass
@@ -57,7 +57,7 @@ os.makedirs(os.path.join(R, "site/trays"), exist_ok=True)
 def tray_data(style):                    # same layout as a filler, but xyz in 1/250 mm because it is wider, and second colour in place of stone
     for kind, t in tray.TRAYS.items():
         m = tray.tri(tray.tray(kind, style))
-        v, f = fast_simplification.simplify(m.vertices.astype("f4"), m.faces, target_count=min(45000, len(m.faces) - 1))
+        v, f = fast_simplification.simplify(m.vertices.astype("f4"), m.faces, target_count=min(80000, len(m.faces) - 1))
         x, y = v[:, 0].astype(float), v[:, 1].astype(float)
         with open(os.path.join(R, f"site/trays/{kind}_{style}.bin"), "wb") as o:
             np.array([len(v), len(f)], "<u4").tofile(o)

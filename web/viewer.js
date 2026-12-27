@@ -4,7 +4,7 @@ import TRAYS from './trays.json';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-const BASE = 25, FILES = 6, RANKS = 5, N = 84, GAP = 0.15;
+const BASE = 25, FILES = 6, RANKS = 5, N = 112, GAP = 0.15;
 const SAND = new T.Color(0xcfa873), STONE = new T.Color(0xd9d0bd);
 const BARE = { track: new T.Color(0x7d5d3f), field: new T.Color(0x6b4a31), street: new T.Color(0x85837d),
   paving: new T.Color(0xb3a78d), mud: new T.Color(0x8a6a4c), rock: new T.Color(0xa87345), forest: new T.Color(0x5f452c), path: new T.Color(0x6b4e33),
@@ -360,7 +360,7 @@ function setup(onChange) {
 
 async function start(on) {
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
-  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  r.setPixelRatio(Math.min(Math.max(devicePixelRatio, 2), 3));       // drawn at double size on an ordinary screen, so edges stay clean
   r.shadowMap.enabled = true;
   const scene = new T.Scene();
   scene.add(new T.HemisphereLight(0xbcd0ea, 0x8a5c36, 1.6));
@@ -369,7 +369,7 @@ async function start(on) {
   const fill = new T.DirectionalLight(0xffe2c0, 0.9);
   fill.position.set(-60, -160, 50);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.setScalar(Math.min(4096, r.capabilities.maxTextureSize));
   Object.assign(sun.shadow.camera, { left: -170, right: 170, top: 170, bottom: -170, far: 480 });
   sun.shadow.normalBias = 0.25;
   scene.add(sun, fill);
@@ -492,3 +492,21 @@ async function start(on) {
 const on = { change() {} };
 setup(() => on.change());
 start(on).catch(e => console.warn('3D view unavailable:', e));
+
+// Pictures open full size. Click again to see every pixel, and once more to shrink it.
+const large = $('large'), shown = large.querySelector('img');
+document.addEventListener('click', e => {
+  const a = e.target.closest('a.big');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  shown.src = a.href;
+  shown.alt = a.firstElementChild.alt;
+  large.className = '';
+  large.showModal();
+});
+large.addEventListener('click', e => {
+  if (e.target !== shown) return large.close();
+  const b = shown.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+  if (large.classList.toggle('zoom')) large.scrollTo(shown.offsetWidth * x - innerWidth / 2, shown.offsetHeight * y - innerHeight / 2);
+});
+large.addEventListener('close', () => shown.removeAttribute('src'));

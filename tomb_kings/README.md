@@ -200,3 +200,7 @@ constants at the top of `sand.py` (dune height, ripple depth, tilt) or
 
     python3 make_bases.py && python3 make_filler.py && python3 check.py
     python3 make_tray.py && python3 check_tray.py
+
+## Pictures
+
+`python3 make_previews.py` redraws every picture in `preview/` at 2400 px wide, with 900 px copies in `preview/small/`. Add names to redraw only those, for example `python3 make_previews.py jackal ground_lane`.
