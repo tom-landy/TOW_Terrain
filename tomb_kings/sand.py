@@ -40,7 +40,12 @@ def dune(x, y):
 DESERT = ("mixed", "straight", "crescent", "smooth", "wide")
 # Empire ground with the desert blowing in from the back ranks. Same dunes again.
 EMPIRE = ("track", "field", "street")
-STYLES = DESERT + EMPIRE
+# Hard desert ground, also with sand blowing in from the back. Works with the desert fillers.
+HARD = ("paving", "mud", "rock")
+# Woodland all the way back, with only a little sand. From the third rank on, both are the same.
+WOODS = ("forest", "path")
+GROUND = EMPIRE + HARD + WOODS
+STYLES = DESERT + GROUND
 
 
 def _straight(u, v):
@@ -170,6 +175,10 @@ def _track(x, y):
 def turf(x, y, style):
     """How grassy the ground is, for colouring."""
     x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+    if style in WOODS:                                    # moss in patches
+        u, v = x / W * T, y / D * T
+        moss = np.sin(2 * u + v + 1 + 1.3 * np.sin(3 * v - u)) * np.sin(u - 2 * v + 1.5 * np.sin(2 * u + v)) + .3 * np.sin(7 * u + 5 * v) * np.sin(6 * v - 4 * u) + .12 * np.sin(17 * u - 13 * v)
+        return .8 * np.clip((moss - .12) * 1.8, 0, 1) * (_off_path(x, y)[0] if style == "path" else 1)
     if style != "track":
         return np.zeros(x.shape)
     m, mid = _verge(x, y)
@@ -186,6 +195,112 @@ def _field(x, y):
     return .34 + .74 * np.sin(p + .35 * np.sin(p)) + clod
 
 
+_SLABS = np.random.default_rng(12).random((10, 12, 5))
+_CRACKS = _stones(11, 9, .48, 31)
+_PLATES = _stones(25, 21, .40, 17)
+_CHIPS = _stones(62, 52, .44, 5)
+_LEAVES = [_stones(56, 46, .48, 41), _stones(50, 42, .48, 43)]
+
+
+def _paving(x, y):
+    """Temple floor: slabs about 70 cm across, worn, cracked and no longer quite level."""
+    u, v = x / W * T, y / D * T
+    ny, nx, _ = _SLABS.shape
+    q = y / D * ny + .02 * np.sin(5 * u + v)
+    j = np.floor(q)
+    row = j.astype(int) % ny
+    p = x / W * nx + .5 * (row % 2) + .22 * (_SLABS[row, 0, 1] - .5) + .015 * np.sin(7 * v)
+    i = np.floor(p)
+    s = _SLABS[row, i.astype(int) % nx]
+    fx, fy = p - i - .5, q - j - .5
+    e = np.minimum((.5 - np.abs(fx)) * W / nx, (.5 - np.abs(fy)) * D / ny)
+    grain = .05 * np.sin(31 * u + 9 * v) * np.sin(27 * v - 8 * u) + .04 * np.sin(53 * u - 17 * v)
+    d, ce, cr = _cells(_CRACKS, x + .7 * np.sin(17 * v + 6 * u), y + .7 * np.sin(19 * u - 5 * v))
+    crack = np.clip(1 - ce / .75, 0, 1) * (s[..., 2] < .6)
+    top = .62 + .30 * (s[..., 0] - .5) + .45 * (s[..., 3] - .5) * fx + .45 * (s[..., 4] - .5) * fy + grain
+    chip = np.clip(1 - np.hypot(np.abs(fx) - .5, np.abs(fy) - .5) / .17, 0, 1) * (s[..., 1] < .4)
+    edge = np.clip((e - .32) / .55, 0, 1)
+    edge = edge * edge * (3 - 2 * edge)
+    return (top - .5 * crack - .5 * chip) * edge - .15
+
+
+def _mud(x, y):
+    """River mud dried into plates with curled edges."""
+    u, v = x / W * T, y / D * T
+    d, e, r = _cells(_PLATES, x + .5 * np.sin(13 * v + 4 * u), y + .5 * np.sin(15 * u - 3 * v))
+    f, fe, fr = _cells(_CLODS, x, y)
+    s = np.clip((e - .45) / .8, 0, 1)
+    s = s * s * (3 - 2 * s)
+    fine = .22 * np.clip(1 - fe / .55, 0, 1) * (r > .45)                  # finer cracks on some plates
+    return s * (.55 + .22 * (r - .5) + .30 * np.exp(-((e - 1.5) / 1.1) ** 2) - fine) - .2
+
+
+def _rock(x, y):
+    """Bare sandstone in thin, broken layers with grit on the steps."""
+    u, v = x / W * T, y / D * T
+    n = np.sin(2 * u + 3 * v + 1.2 * np.sin(3 * u - v)) + .7 * np.sin(4 * u - 2 * v + 2 + np.sin(3 * v + u)) \
+        + .45 * np.sin(7 * u + 5 * v + 1) + .22 * np.sin(13 * u - 9 * v) + .14 * np.sin(23 * u + 14 * v)
+    k = n * 1.05
+    i = np.floor(k)
+    t = np.clip((k - i) / .16, 0, 1)
+    step = i + t * t * (3 - 2 * t)
+    d, e, r = _cells(_CRACKS, x + 2.2 * np.sin(5 * v) + .8 * np.sin(23 * v + 9 * u), y + 2.2 * np.sin(6 * u) + .8 * np.sin(21 * u - 11 * v))
+    c, ce, cr = _cells(_CHIPS, x, y)
+    grit = np.where(cr < .10, .5 * np.sqrt(np.clip(1 - (c / (.7 + 5 * cr)) ** 2, 0, 1)), 0)
+    return .42 * step + .5 - .40 * np.clip(1 - e / .6, 0, 1) * (r < .6) + grit + .05 * np.sin(29 * u + 21 * v)
+
+
+def _litter(x, y):
+    """Fallen leaves in two layers, with roots and twigs running through them."""
+    u, v = x / W * T, y / D * T
+    out = .10 * np.sin(5 * u + 3 * v) * np.sin(4 * v - 2 * u)
+    for k, which in enumerate(_LEAVES):
+        tree, rand = which
+        n = tree.query(np.c_[np.ravel(x % W), np.ravel(y % D)])[1]
+        dx = (np.ravel(x % W) - tree.data[n, 0]).reshape(x.shape)
+        dy = (np.ravel(y % D) - tree.data[n, 1]).reshape(x.shape)
+        s = rand[n].reshape(x.shape)
+        a = s * 97.0
+        p, q = dx * np.cos(a) + dy * np.sin(a), dy * np.cos(a) - dx * np.sin(a)
+        size = 1.45 + .5 * ((s * 13) % 1)
+        shape = 1 - (np.abs(p) / size) ** 1.7 - np.abs(q) / (size * .62)    # pointed at both ends
+        leaf = np.clip(shape / .30, 0, 1) * (.26 + .16 * ((s * 7) % 1) + .10 * p) - .13 * np.clip(1 - np.abs(q) / .3, 0, 1) * (shape > 0)
+        out = np.maximum(out, leaf + .16 * k)
+    for k, (m, w, ph) in enumerate(((1, 1.15, .4), (2, .8, 2.2), (1, .9, 4.4))):         # roots
+        c = y - D * ((.17 + .31 * k) + .10 * np.sin(m * u + ph) + .035 * np.sin(5 * u + 2 * ph) + .012 * np.sin(13 * u + ph))
+        c = (c + D / 2) % D - D / 2
+        show = np.clip(np.sin(2 * u + ph * 3) * 2.2 + .5, 0, 1)
+        out = np.maximum(out, 1.15 * np.sqrt(np.clip(1 - (c / (w + .2)) ** 2, 0, 1)) * show - .1)
+    return out
+
+
+def _off_path(x, y):
+    u = x / W * T
+    mid = y - 25 - 2.8 * np.sin(u + 1) - 1.2 * np.sin(3 * u)
+    m = np.clip((np.abs(mid) - 14 + 1.4 * np.sin(5 * u + 2) + .8 * np.sin(11 * u)) / 3 + .5, 0, 1)
+    return m * m * (3 - 2 * m), mid
+
+
+def _path(x, y):
+    """A narrow forest path crossing the front two ranks, with leaf litter on both sides."""
+    u, v = x / W * T, y / D * T
+    m, mid = _off_path(x, y)
+    dirt = .12 * np.sin(9 * u + 2 * v) * np.sin(7 * v - 3 * u) + .09 * np.sin(17 * u - 5 * v + 1) * np.sin(13 * v + 2) - .04
+    for side, w in ((-1, 0), (1, 1.3)):
+        rut = np.abs(mid - side * 7.0 - .8 * np.sin(4 * u + w))
+        dirt = dirt - .42 * np.exp(-(rut / 1.7) ** 4) + .16 * np.exp(-((rut - 2.8) / 1.0) ** 2)
+    c, ce, cr = _cells(_CLODS, x, y)
+    dirt = dirt + np.where(cr < .10, .6 * np.sqrt(np.clip(1 - (c / (.9 + 5 * cr)) ** 2, 0, 1)), 0)
+    litter = _litter(x, y)
+    return dirt * (1 - m) + litter * m
+
+
+# texture, how far it sinks under the sand, and where the sand starts and how long it takes to win
+_GROUND = {"track": (_track, 1.6, 12, 84), "field": (_field, 2.0, 12, 84), "street": (_street, 1.45, 12, 84),
+           "paving": (_paving, 1.8, 12, 84), "mud": (_mud, 1.6, 12, 84), "rock": (_rock, 2.2, 12, 84),
+           "forest": (_litter, 1.7, 74, 110), "path": (_path, 1.7, 74, 110)}
+
+
 def relief(x, y, style="mixed", drift=0.0, flat=0.0):
     """Texture on top of the dunes, and how much of it is bare ground (0 sand, 1 ground)."""
     x, y, drift = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float), np.asarray(drift, float))
@@ -193,9 +308,10 @@ def relief(x, y, style="mixed", drift=0.0, flat=0.0):
         return ripple(x, y + drift * .8, style) * (1 - .7 * flat) + drift, np.zeros(x.shape)
     u, v = x / W * T, y / D * T
     wander = 13 * np.sin(2 * u + v + 1) + 8 * np.sin(3 * u - 2 * v) + 5 * np.sin(7 * u + 2 * v + 2)
-    b = np.clip((y + wander - 12) / 84, 0, 1)
+    ground_fn, sink, start, run = _GROUND[style]
+    b = np.clip((y + wander - start) / run, 0, 1)
     b = b * b * (3 - 2 * b)                     # 0 at the front rank, 1 at the back
-    ground = {"track": _track, "field": _field, "street": _street}[style](x, y) * (1 - .45 * flat) - {"track": 1.6, "field": 2.0, "street": 1.45}[style] * b
+    ground = ground_fn(x, y) * (1 - (.8 if style == "path" else .45) * flat) - sink * b
     sand = ripple(x, y + drift * .8, "mixed") * (1 - .7 * flat) - 1.5 * (1 - b) + drift
     k = .35
     h = np.clip(.5 + .5 * (ground - sand) / k, 0, 1)

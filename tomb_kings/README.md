@@ -7,6 +7,7 @@ fit into them. Everything is sized for 28 to 32 mm figures, about 17 mm to the m
 ![bases](preview/bases.jpg)
 ![with filler](preview/bases_with_filler.jpg)
 ![Empire track](preview/ground_track.jpg)
+![Forest](preview/forest.jpg)
 
 ## Bases
 
@@ -47,11 +48,28 @@ step is under 1 mm.
 
 | Folder | Looks like |
 |---|---|
-| `track` | Dirt track with wheel ruts and rough grass. The Empire fillers use this one |
-| `field` | Ploughed field |
-| `street` | Cobbled town street |
+| `track` | Dirt track with wheel ruts and rough grass. Most Empire fillers use this one |
+| `field` | Ploughed field. The scarecrow uses this one |
+| `street` | Cobbled town street. The fountain uses this one |
 
-The front two ranks stand on Empire ground. Sand starts to cover it around the third
+### Hard desert ground
+
+| Folder | Looks like |
+|---|---|
+| `paving` | Temple slabs, some cracked |
+| `mud` | Dried river mud |
+| `rock` | Bare sandstone |
+
+### Forest
+
+| Folder | Looks like |
+|---|---|
+| `forest` | Leaves, roots and moss. The forest fillers and trees use this one |
+| `path` | The same, with a rutted path across the front two ranks |
+
+The forest runs all the way to the back rank, so don't mix it with the other sets.
+
+In the Empire and hard desert sets, the front two ranks stand on bare ground. Sand starts to cover it around the third
 rank and the back rank is nearly all desert. The numbers and dunes are the same as the
 desert sets, so desert bases can go behind them.
 
@@ -67,11 +85,14 @@ numbers of the bases they replace are on the bottom.
 | Coffins | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
 | Fallen king | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
 | Jackal statue | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Cobra statue | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Sphinx | 6 | 50 x 75 mm | 15, 16, 21, 22, 27, 28 | 30, 40 |
+| River barge | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
 | Beast skeleton | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
 | Broken columns | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
 | Throne room | 12 | 100 x 75 mm | 15-18, 21-24, 27-30 | 40 |
 
-Beside the Empire track:
+In the Empire:
 
 | Filler | Models | Size | Replaces | Fits units of |
 |---|---|---|---|---|
@@ -80,9 +101,32 @@ Beside the Empire track:
 | Jackal on a sledge | 6 | 50 x 75 mm | 15, 16, 21, 22, 27, 28 | 30, 40 |
 | Crossroads | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
 | Village well | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Scarecrow and haystack | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Town fountain | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Village graveyard | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
 | Ruined cottage | 7 | 75 x 75 mm | 15, 20-22, 26-28 | 30, 40 |
 
-Some have a turned version as well:
+In the forest:
+
+| Filler | Models | Size | Replaces | Fits units of |
+|---|---|---|---|---|
+| Hollow oak | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Standing stones | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Charcoal burner's hut | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Fallen tree | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+
+Single trees, one base each. The number in the file name is the base it replaces:
+
+| Tree | Replaces | Fits units of |
+|---|---|---|
+| Bare oak | 14 | 20, 30, 40 |
+| Tall pine | 17 | 20, 30, 40 |
+| Dead trunk | 21 | 20, 30, 40 |
+| Twisted tree | 20 | 20, 30, 40 |
+| Young pine | 25 | 30, 40 |
+| Birches | 29 | 30, 40 |
+
+Some fillers have a turned version as well:
 
 | Filler | Models | Size | Replaces | Fits units of |
 |---|---|---|---|---|
@@ -103,7 +147,8 @@ king or the jackal.
   brim. If you print them flat you will see layer lines all over the sand.
 - Fillers: print them upright at 0.12 mm layers, or use adaptive layers. The beam on
   the broken columns is a 10 mm bridge. The ribs on the beast and the
-  poles beside the king's coffin are thin, so print those slowly.
+  poles beside the king's coffin are thin, and so are the branches on the trees, so
+  print those slowly. Print the single trees one at a time with a brim.
 - Print two bases that sit next to each other first. If they are too tight, raise
   `GAP` in `make_bases.py`.
 

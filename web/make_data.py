@@ -25,7 +25,10 @@ os.makedirs(os.path.join(R, "site/fillers"), exist_ok=True)
 info = {}
 for name, (fn, files, ranks, file0, rank0, _h, _s, drift, *more) in FILLERS.items():
     m = trimesh.load(os.path.join(R, f"tomb_kings/stl/{fn}.stl"))
-    v, f = fast_simplification.simplify(m.vertices.astype("f4"), m.faces, target_count=65000)
+    v, f = m.vertices.astype("f4"), m.faces
+    goal = 65000 if files * ranks > 1 else 30000
+    if len(f) > goal:
+        v, f = fast_simplification.simplify(v, f, target_count=goal)
     with open(os.path.join(R, f"site/fillers/{name}.bin"), "wb") as o:   # counts, u32 faces, u16 xyz in 1/600 mm, u8 stone, u8 bare ground, u8 grass
         np.array([len(v), len(f)], "<u4").tofile(o)
         f.astype("<u4").tofile(o)
@@ -39,7 +42,7 @@ for name, (fn, files, ranks, file0, rank0, _h, _s, drift, *more) in FILLERS.item
         np.round(np.clip((stone - .15) / .5, 0, 1) * 255).astype("u1").tofile(o)
         np.round(g.surface(v[:, 0].astype(float), v[:, 1].astype(float), bare=True) * 255).astype("u1").tofile(o)
         np.round(turf(v[:, 0].astype(float) + g.ox, v[:, 1].astype(float) + g.oy, g.style) * 255).astype("u1").tofile(o)
-    info[name] = dict(stl=fn + ".stl", files=files, ranks=ranks, file=file0, rank=rank0)
+    info[name] = dict(stl=fn + ".stl", files=files, ranks=ranks, file=file0, rank=rank0, style=style_of(name))
     if g.free:
         info[name]["free"] = g.free             # squares inside the block left for models
 json.dump(info, open(os.path.join(R, "web/fillers.json"), "w"), indent=1)

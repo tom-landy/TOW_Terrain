@@ -4,105 +4,120 @@
   "files": 3,
   "ranks": 2,
   "file": 2,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "scarab": {
   "stl": "filler_50x50_scarab.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "scarab_right": {
   "stl": "filler_50x50_scarab_files_6-7.stl",
   "files": 2,
   "ranks": 2,
   "file": 6,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "jackal": {
   "stl": "filler_50x50_jackal.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "columns": {
   "stl": "filler_100x50_columns.stl",
   "files": 4,
   "ranks": 2,
   "file": 2,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "coffins": {
   "stl": "filler_75x50_coffins.stl",
   "files": 3,
   "ranks": 2,
   "file": 2,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "grave": {
   "stl": "filler_50x50_grave.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "beast": {
   "stl": "filler_100x50_beast.stl",
   "files": 4,
   "ranks": 2,
   "file": 2,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "throne": {
   "stl": "filler_100x75_throne_room.stl",
   "files": 4,
   "ranks": 3,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "hauled": {
   "stl": "march_50x75_hauled_jackal.stl",
   "files": 2,
   "ranks": 3,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "kings_coffin": {
   "stl": "march_75x50_kings_coffin.stl",
   "files": 3,
   "ranks": 2,
   "file": 2,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "cart": {
   "stl": "march_75x50_treasure_cart.stl",
   "files": 3,
   "ranks": 2,
   "file": 2,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "crossroads": {
   "stl": "march_50x50_crossroads.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "well": {
   "stl": "march_50x50_well.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "well_right": {
   "stl": "march_50x50_well_files_6-7.stl",
   "files": 2,
   "ranks": 2,
   "file": 6,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "cottage": {
   "stl": "march_75x75_cottage.stl",
@@ -110,6 +125,7 @@
   "ranks": 3,
   "file": 2,
   "rank": 3,
+  "style": "track",
   "free": [
    [
     0,
@@ -127,6 +143,7 @@
   "ranks": 3,
   "file": 2,
   "rank": 3,
+  "style": "track",
   "free": [
    [
     0,
@@ -144,6 +161,7 @@
   "ranks": 3,
   "file": 2,
   "rank": 3,
+  "style": "track",
   "free": [
    [
     0,
@@ -157,6 +175,7 @@
   "ranks": 3,
   "file": 2,
   "rank": 3,
+  "style": "track",
   "free": [
    [
     0,
@@ -173,27 +192,159 @@
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "crossroads_turned": {
   "stl": "march_50x50_crossroads_turned.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "track"
  },
  "jackal_turned": {
   "stl": "filler_50x50_jackal_turned.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
  },
  "grave_turned": {
   "stl": "filler_50x50_grave_turned.stl",
   "files": 2,
   "ranks": 2,
   "file": 3,
-  "rank": 3
+  "rank": 3,
+  "style": "mixed"
+ },
+ "tree_14": {
+  "stl": "wood_25x25_14_oak.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 2,
+  "rank": 3,
+  "style": "forest"
+ },
+ "tree_17": {
+  "stl": "wood_25x25_17_pine.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 5,
+  "rank": 3,
+  "style": "forest"
+ },
+ "tree_21": {
+  "stl": "wood_25x25_21_dead_trunk.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 3,
+  "rank": 4,
+  "style": "forest"
+ },
+ "tree_25": {
+  "stl": "wood_25x25_25_young_pine.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 1,
+  "rank": 5,
+  "style": "forest"
+ },
+ "tree_29": {
+  "stl": "wood_25x25_29_birches.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 5,
+  "rank": 5,
+  "style": "forest"
+ },
+ "tree_20": {
+  "stl": "wood_25x25_20_twisted_tree.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 8,
+  "rank": 4,
+  "style": "forest"
+ },
+ "great_oak": {
+  "stl": "wood_50x50_hollow_oak.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "forest"
+ },
+ "fallen_tree": {
+  "stl": "wood_75x50_fallen_tree.stl",
+  "files": 3,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3,
+  "style": "forest"
+ },
+ "standing_stones": {
+  "stl": "wood_50x50_standing_stones.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "forest"
+ },
+ "charcoal_hut": {
+  "stl": "wood_50x50_charcoal_burners_hut.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "forest"
+ },
+ "graveyard": {
+  "stl": "march_75x50_graveyard.stl",
+  "files": 3,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3,
+  "style": "track"
+ },
+ "scarecrow": {
+  "stl": "march_50x50_scarecrow.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "field"
+ },
+ "fountain": {
+  "stl": "march_50x50_town_fountain.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "street"
+ },
+ "sphinx": {
+  "stl": "filler_50x75_sphinx.stl",
+  "files": 2,
+  "ranks": 3,
+  "file": 3,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "cobra": {
+  "stl": "filler_50x50_cobra.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "barge": {
+  "stl": "filler_100x50_river_barge.stl",
+  "files": 4,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3,
+  "style": "mixed"
  }
 }

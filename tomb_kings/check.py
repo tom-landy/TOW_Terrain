@@ -29,7 +29,7 @@ for style in STYLES:
     gap = []
     for (r, f), (w, *_) in tiles.items():      # wraps, so also proves files 7 and 8 fit
         gap.append(np.abs(edge(w, 0, 1) - edge(tiles[r, f % FILES + 1][0], 0, 0)).max())
-        if style in EMPIRE and r == RANKS: continue      # road at the front, sand at the back
+        if style in GROUND and r == RANKS: continue      # road at the front, sand at the back
         gap.append(np.abs(edge(w, 1, 1) - edge(tiles[r % RANKS + 1, f][0], 1, 0)).max())
     e = np.array([t[2] for t in tiles.values()])
     g = np.linspace(0, 150, 1501); swap = 0          # step if a base from this set sits in the mixed set
@@ -37,7 +37,7 @@ for style in STYLES:
     for q in range(RANKS): swap = max(swap, np.abs(sand_height(g[:1500], q * 25 + .1, style) - sand_height(g[:1500], q * 25 + .1)).max())
     print("%-9s %d bases, faulty %s, width %.2f-%.2f, thickest %.1f, overhang %.1f%%, worst seam %.3f, step against mixed %.2f mm" % (
         style, len(tiles), bad, e[:, 1:].min(), e[:, 1:].max(), e[:, 0].max(), 100 * max(t[1] for t in tiles.values()), max(gap), swap))
-for style in ("mixed",) + EMPIRE:
+for style in ("mixed",) + GROUND:
   tilt = []
   for r in range(RANKS):
       for f in range(FILES):

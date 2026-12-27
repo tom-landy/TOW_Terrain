@@ -5,9 +5,13 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const BASE = 25, FILES = 6, RANKS = 5, N = 84, GAP = 0.15;
 const SAND = new T.Color(0xcfa873), STONE = new T.Color(0xd9d0bd);
-const BARE = { track: new T.Color(0x7d5d3f), field: new T.Color(0x6b4a31), street: new T.Color(0x85837d) }, GRASS = new T.Color(0x6d7a38);
+const BARE = { track: new T.Color(0x7d5d3f), field: new T.Color(0x6b4a31), street: new T.Color(0x85837d),
+  paving: new T.Color(0xb3a78d), mud: new T.Color(0x8a6a4c), rock: new T.Color(0xa87345), forest: new T.Color(0x5f452c), path: new T.Color(0x6b4e33) }, GRASS = new T.Color(0x6d7a38);
 // Sand colour, or the ground where it shows: earth or cobbles, and grass
 const groundAt = (c, d, ground, bare, grass) => c.copy(SAND).lerp(d.copy(ground || SAND).lerp(GRASS, grass / 255), bare / 255);
+const BARK = new T.Color(0x82786a), NEEDLES = new T.Color(0x4f6238);
+FILLERS.tree_17.pine = 41;
+FILLERS.tree_25.pine = 38;   // height where the needles start
 const $ = id => document.getElementById(id);
 const stage = $('stage');
 const number = (r, f) => (r - 1) * FILES + (f - 1) % FILES + 1;    // files 7 and 8 repeat 1 and 2
@@ -17,31 +21,54 @@ const NAMES = { king: 'Fallen king', scarab: 'Scarab altar', scarab_right: 'Scar
   hauled: 'Jackal on a sledge', kings_coffin: "King's coffin", cart: 'Treasure cart', crossroads: 'Crossroads', well: 'Village well',
   well_right: 'Village well (files 6 and 7)', cottage: 'Ruined cottage',
   kings_coffin_45: "King's coffin at 45°", cart_45: 'Treasure cart at 45°', hauled_45: 'Jackal on a sledge at 45°',
-  well_turned: 'Village well, turned', crossroads_turned: 'Crossroads, turned', jackal_turned: 'Jackal statue, turned', grave_turned: 'Grave stone, turned' };
+  well_turned: 'Village well, turned', crossroads_turned: 'Crossroads, turned', jackal_turned: 'Jackal statue, turned', grave_turned: 'Grave stone, turned',
+  sphinx: 'Sphinx', cobra: 'Cobra statue', barge: 'River barge', graveyard: 'Village graveyard', scarecrow: 'Scarecrow and haystack',
+  fountain: 'Town fountain', great_oak: 'Hollow oak', fallen_tree: 'Fallen tree', standing_stones: 'Standing stones',
+  charcoal_hut: "Charcoal burner's hut", tree_14: 'Bare oak', tree_17: 'Tall pine', tree_20: 'Twisted tree', tree_21: 'Dead trunk',
+  tree_25: 'Young pine', tree_29: 'Birches' };
 // For each setting: the grounds to pick from, and [filler, label, smallest unit, models it replaces]
 const THEMES = {
   desert: {
-    grounds: [['mixed', 'Mixed sand'], ['straight', 'Straight ripples'], ['crescent', 'Curved ripples'], ['wide', 'Wide waves'], ['smooth', 'Smooth sand']],
-    first: 'coffins',
+    grounds: [['mixed', 'Mixed sand'], ['straight', 'Straight ripples'], ['crescent', 'Curved ripples'], ['wide', 'Wide waves'], ['smooth', 'Smooth sand'],
+      ['paving', 'Temple paving'], ['mud', 'Dried mud'], ['rock', 'Bare rock']],
+    first: ['coffins'],
     fillers: [
       ['', 'No filler', 20, 0], ['grave', 'Grave stone', 20, 4], ['grave_turned', 'Grave stone, turned', 20, 4], ['scarab', 'Scarab altar', 20, 4],
-      ['jackal', 'Jackal statue', 20, 4], ['jackal_turned', 'Jackal statue, turned', 20, 4],
-      ['coffins', 'Coffins', 20, 6], ['king', 'Fallen king', 20, 6], ['beast', 'Beast skeleton', 30, 8], ['columns', 'Broken columns', 30, 8],
-      ['jackal+scarab_right', 'Jackal and scarab', 40, 8], ['coffins+scarab_right', 'Coffins and scarab', 40, 10],
+      ['jackal', 'Jackal statue', 20, 4], ['jackal_turned', 'Jackal statue, turned', 20, 4], ['cobra', 'Cobra statue', 20, 4],
+      ['coffins', 'Coffins', 20, 6], ['king', 'Fallen king', 20, 6], ['sphinx', 'Sphinx', 30, 6],
+      ['barge', 'River barge', 30, 8], ['beast', 'Beast skeleton', 30, 8], ['columns', 'Broken columns', 30, 8],
+      ['jackal+scarab_right', 'Jackal and scarab', 40, 8], ['cobra+scarab_right', 'Cobra and scarab', 40, 8], ['sphinx+scarab_right', 'Sphinx and scarab', 40, 10],
+      ['coffins+scarab_right', 'Coffins and scarab', 40, 10],
       ['king+scarab_right', 'Fallen king and scarab', 40, 10], ['throne', 'Throne room', 40, 12]],
   },
   empire: {
     grounds: [['track', 'Dirt track'], ['field', 'Ploughed field'], ['street', 'Town street']],
-    first: 'kings_coffin',
+    first: ['kings_coffin'],
     fillers: [
       ['', 'No filler', 20, 0], ['crossroads', 'Crossroads', 20, 4], ['crossroads_turned', 'Crossroads, turned', 20, 4],
       ['well', 'Village well', 20, 4], ['well_turned', 'Village well, turned', 20, 4],
+      ['scarecrow', 'Scarecrow and haystack', 20, 4], ['fountain', 'Town fountain', 20, 4], ['graveyard', 'Village graveyard', 20, 6],
       ['kings_coffin', "King's coffin", 20, 6], ['cart', 'Treasure cart', 20, 6], ['hauled', 'Jackal on a sledge', 30, 6],
       ['kings_coffin_45', "King's coffin at 45°", 30, 7], ['hauled_45', 'Jackal on a sledge at 45°', 30, 7],
       ['cart_45', 'Treasure cart at 45°', 30, 8], ['cottage', 'Ruined cottage', 30, 7], ['crossroads+well_right', 'Crossroads and well', 40, 8],
+      ['graveyard+well_right', 'Village graveyard and well', 40, 10],
       ['kings_coffin+well_right', "King's coffin and well", 40, 10], ['cart+well_right', 'Treasure cart and well', 40, 10],
       ['hauled+well_right', 'Jackal on a sledge and well', 40, 10], ['cottage+well_right', 'Ruined cottage and well', 40, 11],
       ['kings_coffin_45+well_right', "King's coffin at 45° and well", 40, 11], ['cart_45+well_right', 'Treasure cart at 45° and well', 40, 12]],
+  },
+  woods: {
+    grounds: [['forest', 'Forest floor'], ['path', 'Forest path']],
+    first: ['tree_14+tree_17+tree_21', 'tree_14+tree_17+tree_21+tree_25+tree_29', 'tree_14+tree_17+tree_21+tree_25+tree_29+tree_20'],
+    fillers: [
+      ['', 'No trees', 20, 0], ['tree_14+tree_17+tree_21', 'Three trees', 20, 3], ['tree_14+tree_17+tree_21+tree_25+tree_29', 'Five trees', 30, 5],
+      ['tree_14+tree_17+tree_21+tree_25+tree_29+tree_20', 'Six trees', 40, 6],
+      ['great_oak', 'Hollow oak', 20, 4], ['standing_stones', 'Standing stones', 20, 4], ['charcoal_hut', "Charcoal burner's hut", 20, 4],
+      ['fallen_tree', 'Fallen tree', 20, 6], ['great_oak+tree_25+tree_29', 'Hollow oak and two trees', 30, 6],
+      ['standing_stones+tree_25+tree_29', 'Standing stones and two trees', 30, 6], ['charcoal_hut+tree_25+tree_29', "Charcoal burner's hut and two trees", 30, 6],
+      ['fallen_tree+tree_25+tree_29', 'Fallen tree and two trees', 30, 8],
+      ['great_oak+tree_25+tree_29+tree_20', 'Hollow oak and three trees', 40, 7],
+      ['tree_14', 'Bare oak only', 20, 1], ['tree_17', 'Tall pine only', 20, 1], ['tree_21', 'Dead trunk only', 20, 1],
+      ['tree_25', 'Young pine only', 30, 1], ['tree_29', 'Birches only', 30, 1], ['tree_20', 'Twisted tree only', 40, 1]],
   },
 };
 const theme = () => document.querySelector('input[name=theme]:checked').value;
@@ -90,7 +117,7 @@ function fillerGeometry(buf, info) {
   const stone = new Uint8Array(buf, 8 + nf * 12 + nv * 6, nv), col = new Float32Array(nv * 3), c = new T.Color();
   const bare = new Uint8Array(buf, 8 + nf * 12 + nv * 7, nv);
   const grass = new Uint8Array(buf, 8 + nf * 12 + nv * 8, nv), d = new T.Color();
-  for (let i = 0; i < nv; i++) groundAt(c, d, BARE.track, bare[i], grass[i]).lerp(STONE, stone[i] / 255).toArray(col, i * 3);
+  for (let i = 0; i < nv; i++) groundAt(c, d, BARE[info.style], bare[i], grass[i]).lerp(info.style !== 'forest' || info === FILLERS.standing_stones ? STONE : info.pine && p[i * 3 + 2] > info.pine ? NEEDLES : BARK, stone[i] / 255).toArray(col, i * 3);
   let g = new T.BufferGeometry();
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   g.setAttribute('position', new T.BufferAttribute(p, 3));
@@ -151,7 +178,7 @@ function drawMap(p) {
   }));
   const saved = p.cells.length - p.bases.length;
   $('count').textContent = saved
-    ? `Unit of ${p.size}: ${p.bases.length} models, and the filler counts for ${saved}. The shaded numbers are the bases it replaces.`
+    ? `Unit of ${p.size}: ${p.bases.length} models, and the ${p.fillers.length > 1 ? 'fillers count' : 'filler counts'} for ${saved}. The shaded numbers are the bases ${p.fillers.length > 1 ? 'they replace' : 'it replaces'}.`
     : `Unit of ${p.size}: ${p.bases.length} bases.`;
   $('plate').textContent = `Download these ${p.bases.length} bases as one plate`;
 }
@@ -159,8 +186,14 @@ function drawMap(p) {
 function setChoices() {
   const size = +$('unit').value, keep = $('filler').options.length ? $('filler').value : null, t = THEMES[theme()];
   const fits = t.fillers.filter(c => c[2] <= size);
-  $('filler').replaceChildren(...fits.map(([v, name, , n]) => new Option(n ? `${name}, ${n} models` : name, v)));
-  $('filler').value = fits.some(c => c[0] === keep) ? keep : t.first;
+  $('filler').replaceChildren(...fits.map(([v, name, , n]) => new Option(n ? `${name}, ${n} model${n > 1 ? 's' : ''}` : name, v)));
+  $('filler').value = fits.some(c => c[0] === keep) ? keep : t.first.filter(v => fits.some(c => c[0] === v)).pop();
+}
+
+// Empire fillers are cut for different grounds, so picking one also picks the bases it matches.
+function matchGround() {
+  const f = $('filler').value.split('+')[0];
+  if (theme() === 'empire' && f) $('sand').value = FILLERS[f].style;
 }
 
 function setTheme() {
@@ -206,11 +239,12 @@ function setup(onChange) {
     if (+$('unit').value < +d.min) $('unit').value = d.min;
     setTheme();
     $('filler').value = d.filler;
+    matchGround();
     change();
     stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   });
   $('unit').addEventListener('change', () => { setChoices(); change(); });
-  $('filler').addEventListener('change', change);
+  $('filler').addEventListener('change', () => { matchGround(); change(); });
   $('sand').addEventListener('change', change);
   $('plate').addEventListener('click', async () => {
     const p = plan(), b = $('plate');
@@ -301,8 +335,10 @@ async function start(on) {
     const w = stage.clientWidth, h = stage.clientHeight, wide = UNITS[$('unit').value][0];
     r.setSize(w, h);
     cam.aspect = w / h;
-    const d = 262 * (0.4 + 0.1 * wide) * Math.max(1, 1.5 / cam.aspect) * (1 + $('spread').value / 125);
+    const tall = theme() === 'woods';       // leave room for the treetops
     const dir = cam.position.clone().sub(ctl.target);
+    ctl.target.z = tall ? 32 : 12;
+    const d = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(1, 1.5 / cam.aspect) * (1 + $('spread').value / 125);
     if (!aimed) dir.set(-0.42, -1, 0.62);
     aimed = true;
     cam.position.copy(ctl.target).add(dir.setLength(d));
