@@ -8,9 +8,9 @@ import numpy as np
 BASE = 25.0        # mm, base size. 20.0 for old-edition squares
 FILES, RANKS = 6, 5
 W, D = BASE * FILES, BASE * RANKS
-FLOOR = 4.0        # thinnest sand
-DUNE = 9.5         # trough to crest
-RIPPLE = 0.65      # wind ripple, peak to trough
+FLOOR = 2.5        # thinnest sand
+DUNE = 5.0         # trough to crest
+RIPPLE = 0.60      # wind ripple, peak to trough
 MAX_TILT = 9.0     # degrees; steeper standing spots are eased back to this
 
 T = 2 * np.pi

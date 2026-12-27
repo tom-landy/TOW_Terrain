@@ -42,6 +42,11 @@ def frame(o, yaw=0, pitch=0, roll=0):
     return [R[0, i] * x + R[1, i] * y + R[2, i] * z for i in range(3)]
 
 
+def on_sand(x, y, up):
+    """A point `up` mm above the local sand, so stonework follows dune changes."""
+    return x, y, float(surface(np.float64(x), np.float64(y))) + up
+
+
 def ell(p, c, r):
     q = [(p[i] - c[i]) / r[i] for i in range(3)]
     k = np.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2)
@@ -69,7 +74,7 @@ def groove(s, w):
 
 def colossus():
     """Half-buried statue: a skull wearing a striped royal headcloth."""
-    p = frame((27, 27, 23.5), yaw=9, pitch=-13, roll=9)
+    p = frame(on_sand(27, 27, 7.1), yaw=9, pitch=-13, roll=9)
     x, y, z = p
     f, a = -y, np.abs(x)
     m = [a, y, z]                                   # mirrored half
@@ -138,7 +143,7 @@ def glyph(kind, u, v):
 
 
 def obelisk():
-    p = frame((59.5, 34, 4), yaw=-14, pitch=-3, roll=6)
+    p = frame(on_sand(59.5, 34, -10.7), yaw=-14, pitch=-3, roll=6)
     x, y, z = p
     half = 6.9 - z * 0.041
     ax_, ay = np.abs(x), np.abs(y)
@@ -168,7 +173,7 @@ def obelisk():
 
 def drum():
     """A fallen papyrus-column drum lying in the drift."""
-    p = frame((58.5, 11.5, 11.0), yaw=24, pitch=0, roll=5)
+    p = frame(on_sand(58.5, 11.5, -2.5), yaw=24, pitch=0, roll=5)
     x, y, z = p
     r, th = np.hypot(y, z), np.arctan2(z, y)
     R = 6.0 - .55 * np.abs(np.sin(th * 6)) ** .5 * -1 - .5
@@ -184,8 +189,7 @@ def rubble():
     for x, y, h, yw, pt, rl in [(43.5, 9.5, 3.0, 30, 14, 10), (47.5, 15, 2.0, -20, 10, 25),
                                 (70, 23, 2.2, 10, 20, -15), (9.5, 9.5, 2.3, 50, 12, 18),
                                 (46, 42, 2.5, 15, 15, 12)]:
-        ground = float(surface(np.float64(x), np.float64(y)))      # sunk to the waist
-        ds.append(rbox(frame((x, y, ground), yw, pt, rl), (0, 0, 0), (h * 1.25, h, h * .85), .35))
+        ds.append(rbox(frame(on_sand(x, y, 0), yw, pt, rl), (0, 0, 0), (h * 1.25, h, h * .85), .35))
     return np.minimum.reduce(ds) + .22 * N2
 
 
