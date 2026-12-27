@@ -105,10 +105,95 @@
   "rank": 3
  },
  "cottage": {
-  "stl": "march_100x50_cottage.stl",
-  "files": 4,
-  "ranks": 2,
+  "stl": "march_75x75_cottage.stl",
+  "files": 3,
+  "ranks": 3,
   "file": 2,
+  "rank": 3,
+  "free": [
+   [
+    0,
+    0
+   ],
+   [
+    2,
+    0
+   ]
+  ]
+ },
+ "kings_coffin_45": {
+  "stl": "march_75x75_kings_coffin_45.stl",
+  "files": 3,
+  "ranks": 3,
+  "file": 2,
+  "rank": 3,
+  "free": [
+   [
+    0,
+    0
+   ],
+   [
+    2,
+    2
+   ]
+  ]
+ },
+ "cart_45": {
+  "stl": "march_75x75_treasure_cart_45.stl",
+  "files": 3,
+  "ranks": 3,
+  "file": 2,
+  "rank": 3,
+  "free": [
+   [
+    0,
+    0
+   ]
+  ]
+ },
+ "hauled_45": {
+  "stl": "march_75x75_hauled_jackal_45.stl",
+  "files": 3,
+  "ranks": 3,
+  "file": 2,
+  "rank": 3,
+  "free": [
+   [
+    0,
+    0
+   ],
+   [
+    2,
+    2
+   ]
+  ]
+ },
+ "well_turned": {
+  "stl": "march_50x50_well_turned.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3
+ },
+ "crossroads_turned": {
+  "stl": "march_50x50_crossroads_turned.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3
+ },
+ "jackal_turned": {
+  "stl": "filler_50x50_jackal_turned.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3
+ },
+ "grave_turned": {
+  "stl": "filler_50x50_grave_turned.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
   "rank": 3
  }
 }

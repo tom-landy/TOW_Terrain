@@ -6,7 +6,7 @@ fit into them. Everything is sized for 28 to 32 mm figures, about 17 mm to the m
 
 ![bases](preview/bases.jpg)
 ![with filler](preview/bases_with_filler.jpg)
-![Empire road](preview/ground_road.jpg)
+![Empire track](preview/ground_track.jpg)
 
 ## Bases
 
@@ -47,8 +47,9 @@ step is under 1 mm.
 
 | Folder | Looks like |
 |---|---|
-| `road` | Cobbled road with cart ruts. The Empire fillers use this one |
+| `track` | Dirt track with wheel ruts and rough grass. The Empire fillers use this one |
 | `field` | Ploughed field |
+| `street` | Cobbled town street |
 
 The front two ranks stand on Empire ground. Sand starts to cover it around the third
 rank and the back rank is nearly all desert. The numbers and dunes are the same as the
@@ -70,7 +71,7 @@ numbers of the bases they replace are on the bottom.
 | Broken columns | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
 | Throne room | 12 | 100 x 75 mm | 15-18, 21-24, 27-30 | 40 |
 
-On the Empire road:
+Beside the Empire track:
 
 | Filler | Models | Size | Replaces | Fits units of |
 |---|---|---|---|---|
@@ -79,7 +80,19 @@ On the Empire road:
 | Jackal on a sledge | 6 | 50 x 75 mm | 15, 16, 21, 22, 27, 28 | 30, 40 |
 | Crossroads | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
 | Village well | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
-| Ruined cottage | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
+| Ruined cottage | 7 | 75 x 75 mm | 15, 20-22, 26-28 | 30, 40 |
+
+Some have a turned version as well:
+
+| Filler | Models | Size | Replaces | Fits units of |
+|---|---|---|---|---|
+| King's coffin at 45 degrees | 7 | 75 x 75 mm | 15, 16, 20-22, 26, 27 | 30, 40 |
+| Jackal on a sledge at 45 degrees | 7 | 75 x 75 mm | 15, 16, 20-22, 26, 27 | 30, 40 |
+| Treasure cart at 45 degrees | 8 | 75 x 75 mm | 15, 16, 20-22, 26-28 | 30, 40 |
+| Crossroads, well, jackal statue, grave stone | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+
+The 75 x 75 mm pieces and the cottage have corner squares cut away, and normal bases
+with models go there.
 
 `march_50x50_well_files_6-7.stl` can go next to any of these in a unit of 40. For the desert set, `filler_50x50_scarab_files_6-7.stl` can go next to the coffins, the
 king or the jackal.

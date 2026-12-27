@@ -46,7 +46,7 @@ for style in ("mixed",) + EMPIRE:
           c = np.linalg.lstsq(np.c_[X[k], Y[k], np.ones(k.sum())], z[k], rcond=None)[0]
           tilt.append(np.degrees(np.arctan(np.hypot(*c[:2]))))
   print("standing spot tilt, %s: median %.1f, worst %.1f deg" % (style, np.median(tilt), max(tilt)))
-for name, (fn, files, ranks, f0, r0, *_) in FILLERS.items():
+for name, (fn, files, ranks, f0, r0, _h, _s, _d, *more) in FILLERS.items():
     fl = trimesh.load(f"{OUT}/{fn}.stl")
     o, a = overhang(fl, 55)
     v = fl.vertices - fl.bounds[0]
@@ -55,7 +55,10 @@ for name, (fn, files, ranks, f0, r0, *_) in FILLERS.items():
         k = (np.abs(v[:, 1 - ax]) < .03) & (v[:, 2] > 1.5)
         q = v[k]; q = q[np.argsort(q[:, ax])]
         t = np.linspace(1, n * BASE - 1, 300)
-        want = sand_height(t + org, np.full(300, other + GAP / 2), style_of(name)) if ax == 0 else sand_height(np.full(300, other + GAP / 2), t + org, style_of(name))
+        for c in (more[0].get("free", ()) if more else ()):      # open corner squares have no rim
+            if c[1 - ax] == 0:
+                t = t[(t < c[ax] * BASE - .5) | (t > (c[ax] + 1) * BASE + .5)]
+        want = sand_height(t + org, np.full(len(t), other + GAP / 2), style_of(name)) if ax == 0 else sand_height(np.full(len(t), other + GAP / 2), t + org, style_of(name))
         worst = max(worst, np.abs(np.interp(t, q[:, ax] + GAP / 2, q[:, 2]) - want).max())
     ok = fl.is_watertight and fl.body_count == 1
     print("%-13s %-22s solid %s  %.0f cm3  overhang %.1f%%  rim error %.3f mm" % (name, fl.extents.round(1), ok, fl.volume / 1000, 100 * o / a, worst))

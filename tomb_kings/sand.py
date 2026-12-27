@@ -39,7 +39,7 @@ def dune(x, y):
 # Ripple patterns. All sit on the same dunes, so bases with the same number swap freely.
 DESERT = ("mixed", "straight", "crescent", "smooth", "wide")
 # Empire ground with the desert blowing in from the back ranks. Same dunes again.
-EMPIRE = ("road", "field")
+EMPIRE = ("track", "field", "street")
 STYLES = DESERT + EMPIRE
 
 
@@ -106,6 +106,7 @@ def _stones(nx, ny, jitter, seed):
 
 
 _CLODS = _stones(46, 38, .42, 9)
+_TUFTS = _stones(50, 42, .42, 21)
 _SETTS = np.random.default_rng(4).random((36, 40, 2))     # 3.7 x 3.5 mm, about 20 cm in real life
 
 
@@ -115,8 +116,8 @@ def _cells(which, x, y):
     return d[:, 0].reshape(x.shape), (d[:, 1] - d[:, 0]).reshape(x.shape), rand[k[:, 0]].reshape(x.shape)
 
 
-def _road(x, y):
-    """Worn cobbles in rows, with cart ruts and a few stones missing."""
+def _street(x, y):
+    """Town street: worn cobbles in rows, with cart ruts and a few stones missing."""
     u, v = x / W * T, y / D * T
     ny, nx, _ = _SETTS.shape
     q = y / D * ny + .30 * np.sin(3 * u + v) + .10 * np.sin(11 * u - 2 * v) + .04 * np.sin(26 * u + 9 * v)
@@ -132,6 +133,47 @@ def _road(x, y):
     top = np.where(r < .04, .2 * top, top)
     rut = np.abs((x - 20 + 2.2 * np.sin(v) + 1.2 * np.sin(2 * v + u)) % 37.5 - 18.75)
     return top + .06 - .55 * np.exp(-(rut / 2.4) ** 2)
+
+
+def _verge(x, y):
+    """1 on the grass beside the dirt track, 0 on the track itself, and the distance from its middle."""
+    u, v = x / W * T, y / D * T
+    mid = y - 26 - 3.0 * np.sin(u + 1) - 1.4 * np.sin(3 * u)
+    m = np.clip((np.abs(mid) - 20.5 + 1.8 * np.sin(5 * u + 2 * v) + 1.1 * np.sin(11 * u - 3 * v)) / 3 + .5, 0, 1)
+    return m * m * (3 - 2 * m), mid
+
+
+def _track(x, y):
+    """Dirt track crossing in front of the unit: two wheel ruts, stones, and rough grass on both sides."""
+    u, v = x / W * T, y / D * T
+    m, mid = _verge(x, y)
+    d, e, r = _cells(_TUFTS, x, y)
+    # star-shaped tufts with blades, big enough for a 0.4 mm nozzle
+    tree = _TUFTS[0]
+    k = tree.query(np.c_[np.ravel(x % W), np.ravel(y % D)])[1]
+    th = np.arctan2(np.ravel(y % D) - tree.data[k, 1], np.ravel(x % W) - tree.data[k, 0]).reshape(x.shape)
+    blades = .5 + .5 * np.cos(5 * th + r * 40)
+    tuft = np.clip(1.08 - d / (1.35 + 1.25 * blades), 0, 1) * (.55 + .75 * r)
+    lumps = .13 * np.sin(9 * u + 2 * v) * np.sin(7 * v - 3 * u) + .09 * np.sin(17 * u - 5 * v + 1) * np.sin(13 * v + 2)
+    dirt = lumps - .22
+    for side, w in ((-1, 0), (1, 1.3)):
+        rut = np.abs(mid - side * 13 - .9 * np.sin(4 * u + w))
+        dirt = dirt - .62 * np.exp(-(rut / 1.7) ** 4) + .26 * np.exp(-((rut - 2.9) / 1.0) ** 2)
+        old = np.abs(mid - side * 9.5 - 2.2 * np.sin(2 * u + 2 + w))         # older, half filled ruts
+        dirt = dirt - .24 * np.exp(-(old / 1.3) ** 2)
+    c, ce, cr = _cells(_CLODS, x, y)
+    dirt = dirt + np.where(cr < .10, .62 * np.sqrt(np.clip(1 - (c / (.9 + 5 * cr)) ** 2, 0, 1)), 0)    # stones
+    dirt = dirt + .34 * tuft * np.exp(-(mid / 3.0) ** 4)                      # grass down the middle
+    return dirt * (1 - m) + (.02 + 1.0 * tuft) * m
+
+
+def turf(x, y, style):
+    """How grassy the ground is, for colouring."""
+    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+    if style != "track":
+        return np.zeros(x.shape)
+    m, mid = _verge(x, y)
+    return np.maximum(m, .6 * np.exp(-(mid / 3.0) ** 4))
 
 
 def _field(x, y):
@@ -153,7 +195,7 @@ def relief(x, y, style="mixed", drift=0.0, flat=0.0):
     wander = 13 * np.sin(2 * u + v + 1) + 8 * np.sin(3 * u - 2 * v) + 5 * np.sin(7 * u + 2 * v + 2)
     b = np.clip((y + wander - 12) / 84, 0, 1)
     b = b * b * (3 - 2 * b)                     # 0 at the front rank, 1 at the back
-    ground = {"road": _road, "field": _field}[style](x, y) * (1 - .45 * flat) - {"road": 1.45, "field": 2.0}[style] * b
+    ground = {"track": _track, "field": _field, "street": _street}[style](x, y) * (1 - .45 * flat) - {"track": 1.6, "field": 2.0, "street": 1.45}[style] * b
     sand = ripple(x, y + drift * .8, "mixed") * (1 - .7 * flat) - 1.5 * (1 - b) + drift
     k = .35
     h = np.clip(.5 + .5 * (ground - sand) / k, 0, 1)

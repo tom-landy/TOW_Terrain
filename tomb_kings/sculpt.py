@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from skimage.measure import marching_cubes
-from sand import BASE, DESERT, sand_height, dune, relief
+from sand import BASE, sand_height, dune, relief
 from make_bases import man, tri, box, underside, number, GAP
 
 VOX = float(os.environ.get("VOX", 0.25))
@@ -16,8 +16,11 @@ VOX = float(os.environ.get("VOX", 0.25))
 class Grid:
     """Sample points for one filler, in mm from its front left corner."""
 
-    def __init__(self, files, ranks, file0, rank0, height, drift, style="mixed"):
+    def __init__(self, files, ranks, file0, rank0, height, drift, style="mixed", free=(), turn=0, centre=None):
         self.files, self.ranks, self.style = files, ranks, style
+        self.free = free                    # (file, rank) squares inside the block left open for models
+        self.turn = turn                    # degrees the whole sculpt is turned about `centre`
+        self.centre = centre or (files * BASE / 2, ranks * BASE / 2)
         self.file0, self.rank0 = file0, rank0
         self.ox, self.oy = (file0 - 1) * BASE, (rank0 - 1) * BASE
         self.sx, self.sy, self.drift = files * BASE, ranks * BASE, drift
@@ -42,17 +45,33 @@ class Grid:
         p.n1, p.n2, p.vol = (a[tuple(s)] for a in (self.n1, self.n2, self.vol))
         return p
 
-    def add(self, fn, lo=None, hi=None):
+    def xy(self, x, y):
+        if not self.turn:
+            return x, y
+        a = np.radians(self.turn)
+        dx, dy = x - self.centre[0], y - self.centre[1]
+        return (self.files * BASE / 2 + dx * np.cos(a) - dy * np.sin(a),
+                self.ranks * BASE / 2 + dx * np.sin(a) + dy * np.cos(a))
+
+    def add(self, fn, lo=None, hi=None, world=False):
+        if lo is not None and self.turn and not world:
+            c = np.array([self.xy(x, y) for x in (lo[0], hi[0]) for y in (lo[1], hi[1])])
+            lo, hi = (*c.min(0), lo[2]), (*c.max(0), hi[2])
         p = self.part(lo, hi) if lo is not None else self
         np.minimum(p.vol, fn(p).astype(np.float32), out=p.vol)
 
     def surface(self, x, y, bare=False):
         """Sand level: the dune field, plus drifts piled against the stonework."""
         edge = np.minimum(np.minimum(x, self.sx - x), np.minimum(y, self.sy - y))
+        for i, j in self.free:
+            dx = np.maximum(np.maximum(i * BASE - x, x - (i + 1) * BASE), 0)
+            dy = np.maximum(np.maximum(j * BASE - y, y - (j + 1) * BASE), 0)
+            edge = np.minimum(edge, np.hypot(dx, dy))
         t = np.clip(edge / 9.0, 0, 1)
         t = t * t * (3 - 2 * t)
         drift = 0
         for cx, cy, wx, wy, h in self.drift:
+            cx, cy = self.xy(cx, cy)
             drift = drift + h * np.exp(-((x - cx) / wx) ** 2 - ((y - cy) / wy) ** 2)
         xx = np.clip(x, GAP / 2, self.sx - GAP / 2) + self.ox
         yy = np.clip(y, GAP / 2, self.sy - GAP / 2) + self.oy
@@ -64,6 +83,7 @@ class Grid:
 
     def on_sand(self, x, y, up=0):
         """A point `up` mm above the local sand, so stonework follows dune changes."""
+        x, y = self.xy(x, y)
         return x, y, float(self.surface(np.float64(x), np.float64(y))) + up
 
     def mesh(self):
@@ -80,8 +100,12 @@ class Grid:
                 solid = man(v, f)
             solid = max(solid.decompose(), key=lambda q: q.volume())
             solid = solid ^ box(GAP / 2, GAP / 2, self.sx - GAP / 2, self.sy - GAP / 2, 0, 200)
+            for i, j in self.free:
+                solid -= box(i * BASE - GAP / 2, j * BASE - GAP / 2, (i + 1) * BASE + GAP / 2, (j + 1) * BASE + GAP / 2, -5, 200)
             for i in range(self.files):    # numbered with the bases it replaces
                 for j in range(self.ranks):
+                    if (i, j) in self.free:
+                        continue
                     solid -= underside(number(self.rank0 + j, self.file0 + i)) \
                         .translate([(i + .5) * BASE, (j + .5) * BASE, 0])
             parts = tri(solid.simplify(.025)).split(only_watertight=False)
@@ -104,7 +128,7 @@ def smax(a, b, k):
 
 def frame(g, o, yaw=0, pitch=0, roll=0):
     """Local coordinates of an object at o. Local -y faces the front."""
-    a, b, c = np.radians([yaw, pitch, roll])
+    a, b, c = np.radians([yaw + g.turn, pitch, roll])
     Rz = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
     Rx = np.array([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]])
     Ry = np.array([[np.cos(c), 0, np.sin(c)], [0, 1, 0], [-np.sin(c), 0, np.cos(c)]])

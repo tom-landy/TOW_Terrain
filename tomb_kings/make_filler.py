@@ -350,6 +350,7 @@ def coffins(g):
 def jar(g, x, y, h, lid, tilt=(0, 0, 0), sink=1.5, base=None):
     """Storage jar h mm tall without its stopper."""
     o = (x, y, base) if base is not None else g.on_sand(x, y, -sink)
+    x, y = o[:2]
 
     def fn(p):
         q = frame(p, o, *tilt)
@@ -370,7 +371,7 @@ def jar(g, x, y, h, lid, tilt=(0, 0, 0), sink=1.5, base=None):
             d = np.maximum(d, -np.maximum(r - h * .19, h * .55 - z))
         return d + .08 * p.n2
     s = h * .8 + 3
-    g.add(fn, (x - s, y - s, -1), (x + s, y + s, o[2] + h * 1.8 + 2))
+    g.add(fn, (x - s, y - s, -1), (x + s, y + s, o[2] + h * 1.8 + 2), world=True)
 
 
 def grave(g):
@@ -412,8 +413,8 @@ def grave(g):
     g.add(stone, (7, 26, -1), (43, 48.5, 60))
     g.add(table, (8, 7, -1), (42, 30, 32))
     tz = t[2] + top + 1.4
-    jar(g, 17.0, 18.5, 7.5, "jackal", base=tz)
-    jar(g, 23.4, 21.2, 7.0, "round", base=tz)
+    jar(g, *g.xy(17.0, 18.5), 7.5, "jackal", base=tz)
+    jar(g, *g.xy(23.4, 21.2), 7.0, "round", base=tz)
     jar(g, 43, 30, 12.5, "round", (0, 0, 6), 2.5)
     jar(g, 43.2, 14.5, 10.5, "open", (0, 0, -8), 3)
     jar(g, 6.8, 29, 11.5, "open", (0, 0, -7), 2.5)
@@ -609,7 +610,7 @@ def chest(g, o, w, yaw=0, pitch=0, roll=0):
             d = np.minimum(d, np.maximum(d - .45, np.abs(x - bx) - .8))
         d = np.minimum(d, rbox(q, (0, -hy - .2, h - .4), (1.3, .7, 1.5), .3))
         return d + .5 * groove(z - h + 1.5, .35) * (d > -.6) + .08 * p.n2
-    g.add(fn, (o[0] - w, o[1] - w, -1), (o[0] + w, o[1] + w, o[2] + w * 1.4))
+    g.add(fn, (o[0] - w, o[1] - w, -1), (o[0] + w, o[1] + w, o[2] + w * 1.4), world=True)
 
 
 def sun_standard(g, x, y, h, tilt=(0, 0, 0)):
@@ -704,7 +705,7 @@ def hauled(g):
     def tow(p):                             # slack tow ropes, lying on the road ahead
         d = None
         for s in (-1, 1):
-            a = frame_point(o, tip, (s * 13, -28.6, deck + .6))
+            a = frame_point(g, o, tip, (s * 13, -28.6, deck + .6))
             pts = [a, g.on_sand(25 + s * 12.5, 8.6, 3.4), g.on_sand(25 + s * 9, 5.2, .5), g.on_sand(25 + s * 3, 3.2, .4)]
             c = rope([p.X, p.Y, p.Z], pts, .8)
             d = c if d is None else np.minimum(d, c)
@@ -712,9 +713,9 @@ def hauled(g):
     g.add(tow, (4, 1.6, -1), (46, 20, 25))
 
 
-def frame_point(o, tip, v):
+def frame_point(g, o, tip, v):
     """Where a point in tilted local coordinates sits on the filler."""
-    a, b, c = np.radians([tip.get(k, 0) for k in ("yaw", "pitch", "roll")])
+    a, b, c = np.radians([tip.get("yaw", 0) + g.turn, tip.get("pitch", 0), tip.get("roll", 0)])
     Rz = np.array([[np.cos(a), -np.sin(a), 0], [np.sin(a), np.cos(a), 0], [0, 0, 1]])
     Rx = np.array([[1, 0, 0], [0, np.cos(b), -np.sin(b)], [0, np.sin(b), np.cos(b)]])
     Ry = np.array([[np.cos(c), 0, np.sin(c)], [0, 1, 0], [-np.sin(c), 0, np.cos(c)]])
@@ -740,7 +741,7 @@ def kings_coffin(g):
         return d + .1 * p.n2
 
     def case(p):
-        q = frame(p, frame_point(o, tip, (0, .2, deck + 9.2)), yaw=2, pitch=-17, roll=1)
+        q = frame(p, frame_point(p, o, tip, (0, .2, deck + 9.2)), yaw=2, pitch=-17, roll=1)
         s = 1.06
         return coffin_shape(p, [v / s for v in q], (0, 2)) * s
 
@@ -756,6 +757,16 @@ def kings_coffin(g):
             d = c if d is None else np.minimum(d, c)
         return d
     g.add(lashing, lo, hi)
+    if g.turn:
+        g.turn = 0                           # the rest is placed by hand round the turned sledge
+        sun_standard(g, 32.5, 7.5, 47, (0, 0, -2))
+        sun_standard(g, 67.5, 42.5, 45, (0, 2, 3))
+        jar(g, 8.5, 33, 12, "jackal")
+        jar(g, 41.5, 67, 11.5, "round")
+        jar(g, 31, 66, 9, "round", (0, 0, 6))
+        chest(g, g.on_sand(10, 66, -1), 12, yaw=30)
+        rubble(g, 66, 9, 1.6, 25, 14, 12)
+        return
     sun_standard(g, 11.5, 35, 47, (0, 0, -2))
     sun_standard(g, 63.8, 35.5, 45, (0, 2, 3))
     jar(g, 9.5, 18.5, 12, "jackal")
@@ -781,7 +792,7 @@ def cart(g):
     """Grave goods on a two-wheeled cart that has bogged down to its axle."""
     o = g.on_sand(38, 27, .3)
     tip = dict(yaw=-14, pitch=3, roll=-5)
-    at = lambda *v: frame_point(o, tip, v)
+    at = lambda *v: frame_point(g, o, tip, v)
     lo, hi = (8, 1, -1), (68, 49.5, 62)
     bed = 11.0
 
@@ -815,6 +826,15 @@ def cart(g):
     for x, y, h, lid, t in ((-7.6, -10.4, 11.5, "round", (0, 0, 3)), (0.4, -10.8, 12.5, "round", (0, 0, 0)), (8.0, -10.2, 11, "round", (0, 0, -4))):
         a = at(x, y, bed + .6)
         jar(g, a[0], a[1], h, lid, t, base=a[2])
+    if g.turn:
+        g.turn = 0
+        jar(g, 35, 13, 11, "open", (30, 58, 0), .5, None)
+        chest(g, g.on_sand(10.5, 65.5, -1.2), 12, yaw=-20, roll=5)
+        jar(g, 24, 68, 11.5, "round")
+        jar(g, 8, 32, 10, "round")
+        rubble(g, 68, 66, 1.8, 25, 14, 12)
+        rubble(g, 67, 8, 1.6, -15, 16, 18)
+        return
     # things that fell off
     jar(g, 9.0, 11.5, 11, "open", (30, 58, 0), .5, None)
     chest(g, g.on_sand(66, 11, -1.2), 12, yaw=-20, roll=5)
@@ -839,7 +859,7 @@ def crossroads(g):
         d = np.minimum(d, rbox(q, (0, 0, 4), (3.6, 3.6, 5), .6))
         # pointed boards; the underside slopes back to the post so nothing hangs in the air
         for zc, side, yaw, n in ((43.5, 1, -10, 14.0), (36.5, -1, 14, 13.5), (30, 1, 28, 11.0)):
-            k = frame(p, frame_point(o, tip, (0, 0, zc)), yaw, 2, 4 + 3 * side)
+            k = frame(p, frame_point(p, o, tip, (0, 0, zc)), yaw, 2, 4 + 3 * side)
             u, v, w = k[0] * side, k[1] + 2.0, k[2]
             b = np.maximum(np.maximum(np.abs(w) - 2.5, -u - 3.4), np.abs(v) - 1.0)
             b = np.maximum(b, (u + np.abs(w) * 1.0 - n) * .71)
@@ -851,7 +871,7 @@ def crossroads(g):
         return d
 
     def crow(p):
-        q = frame(p, frame_point(o, tip, (0, 0, 49.2)), yaw=35)
+        q = frame(p, frame_point(p, o, tip, (0, 0, 49.2)), yaw=35)
         x, y, z = q
         d = ell(q, (0, .6, 2.4), (1.7, 2.9, 2.0))
         d = smin(d, ell(q, (0, -2.0, 4.6), (1.35, 1.5, 1.35)), .7)
@@ -928,7 +948,7 @@ def well(g):
         return np.minimum(d, web)
 
     def bucket(p):
-        x, y, z = q = [v / .78 for v in frame(p, g.on_sand(41.5, 12, -.8), yaw=20, pitch=0, roll=-9)]
+        x, y, z = q = [v / .78 for v in frame(p, g.on_sand(bx, by, -.8), yaw=20, pitch=0, roll=-9)]
         r, th = np.hypot(x, y), np.arctan2(y, x)
         R = 3.9 + .11 * z
         d = np.maximum(r - R, np.abs(z - 4.8) - 4.8) + .3 * groove(((th / (2 * np.pi) * 12) % 1 - .5) * 2.2, .35)
@@ -937,124 +957,129 @@ def well(g):
         return (np.maximum(d, -np.maximum(r - R + 1.3, 5.5 - z)) + .05 * p.n2) * .78
 
     def coil(p):
-        q = frame(p, g.on_sand(8.5, 11, .6))
+        q = frame(p, g.on_sand(kx, ky, .6))
         r = np.hypot(q[0], q[1])
         return np.minimum(np.hypot(r - 4.0, q[2]) - 1.2, np.hypot(np.hypot(q[0] - .5, q[1]) - 3.4, q[2] - 1.7) - 1.1) + .25 * np.abs(np.sin(np.arctan2(q[1], q[0]) * 9 + r))
 
     g.add(ring, (7, 10, -1), (43, 46, 40))
     g.add(fill, (12, 3, -1), (40, 42, 40))
     g.add(beams, (4, 22, -1), (46, 34, 64))
-    g.add(bucket, (33, 3, -1), (49, 21, 26))
-    g.add(coil, (1.6, 3, -1), (16, 19, 16))
+    bx, by, kx, ky = 41.5, 12, 8.5, 11
+    if g.turn:
+        g.turn, bx, by, kx, ky = 0, 42.0, 9.0, 42.5, 42.5
+    g.add(bucket, (bx - 8.5, by - 8.5, -1), (bx + 7.5, by + 8.5, 26))
+    g.add(coil, (kx - 7, ky - 7, -1), (kx + 7, ky + 7, 16))
     rubble(g, 7.5, 41, 1.9, 25, 14, 12)
     rubble(g, 20, 6.5, 1.5, -20, 12, 20)
 
 
+def timber_wall(p, q, half, top, posts, rails, braces, door=None, window=None):
+    """Timber frame and plaster on a stone footing. Runs along local x, outside face towards -y."""
+    x, y, z = q
+    sill = 8.5
+    edge = z - top(x) - .6 * p.n2
+    wall = np.maximum(np.maximum(np.abs(x) - half, np.abs(y) - 1.9), edge * .8)
+    foot = np.maximum(np.maximum(np.abs(x) - half - .8, np.abs(y) - 3.2), z - sill)
+    course = np.floor(z / 4.2)
+    foot = foot + .55 * groove(z % 4.2 - 2.1, .42) + .55 * groove((x + 3.3 * (course % 2)) % 7.6 - 3.8, .42)
+    d = np.minimum(wall + .14 * p.n1 + .12 * p.n2, foot + .1 * p.n2)
+    t = plank(p, q, (0, 0, sill + 1.4), (half, 2.9, 1.7), 0)
+    for cx in posts:
+        t = np.minimum(t, plank(p, q, (cx, 0, 31), (1.8, 2.9, 31), 2))
+    for x0, x1, zc in rails:
+        t = np.minimum(t, plank(p, q, ((x0 + x1) / 2, 0, zc), ((x1 - x0) / 2, 2.8, 1.5), 0))
+    for x0, z0, x1, z1 in braces:
+        n = np.hypot(x1 - x0, z1 - z0)
+        off = ((x - x0) * (z1 - z0) - (z - z0) * (x1 - x0)) / n
+        run = ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / n
+        t = np.minimum(t, np.maximum(np.maximum(np.abs(off) - 1.35, np.abs(y) - 2.7), np.abs(run - n / 2) - n / 2))
+    d = np.minimum(d, np.maximum(t, (edge - 1.6) * .8))
+    if door is not None:                    # corner braces hold up the lintel
+        a = np.abs(x - door)
+        hole = np.maximum(np.maximum(a - 7.2, (a + z - 45.5) * .71), np.maximum(z - 42.5, 1.5 - z))
+        d = np.maximum(d, -np.maximum(hole, np.abs(y) - 9))
+    if window is not None:
+        a = np.abs(x - window)
+        hole = np.maximum(np.maximum(a - 4.6, (a + z - 26.8) * .71), 13.6 - z)
+        bars = np.maximum(np.minimum(a, np.abs(z - 18.4)) - .75, np.abs(y) - .9)
+        d = np.maximum(d, -np.maximum(np.maximum(hole, np.abs(y) - 9), -bars))
+        shutter = plank(p, q, (window - 7.0, -3.0, 19.6), (2.2, .9, 6.0), 2)
+        d = np.minimum(d, np.maximum(shutter, 13.6 + (-y - 2.6) - z))
+    return d
+
+
 def cottage(g):
-    """Burnt-out Empire cottage. Timber frame, stone chimney, sand coming through the door."""
-    o = g.on_sand(50, 27, -4)
-    sill, dx = 8.5, 6.0                                     # stone footing height, door centre
+    """Corner of a burnt-out Empire cottage, both walls at 45 degrees, pointing at the front."""
+    half, k = 23.4, np.sqrt(.5)
+    ax, ay = 37.5, 19.3                                      # where the walls meet
+    base = g.on_sand(ax, 36, 0)[2] - 5.0
+    left, right = (ax - half * k, ay + half * k, base), (ax + half * k, ay + half * k, base)
 
-    def top(x):
-        return 46.6 - 6 * np.clip((-x - 6) / 30, 0, 1) - 15 * np.clip((x - 16) / 22, 0, 1) ** 1.2 + 1.3 * np.sin(x * .55 + 1) * (x < -4)
+    def eaves(p):                                           # long wall with the door
+        q = frame(p, left, yaw=-45)
+        top = lambda x: 46.6 - 9 * np.clip((-x - 8) / 14, 0, 1) + .9 * np.sin(x * .9) * (x < -6)
+        return timber_wall(p, q, half, top, (-21.6, -5.4, 12.6, 21.8), ((-22, -5, 27.5), (12, 22, 27.5), (-22, 22, 44.0)),
+                           ((-20.5, 11, -7, 26), (-20, 42, -7, 29), (14, 26, 20.5, 11)), door=3.6)
 
-    def front(p):
-        x, y, z = q = frame(p, o)
-        edge = z - top(x) - .6 * p.n2
-        wall = np.maximum(np.maximum(np.abs(x + 1) - 39, np.abs(y) - 1.9), edge * .8)
-        foot = np.maximum(np.maximum(np.abs(x + 1) - 40, np.abs(y) - 3.4), z - sill)
-        course = np.floor(z / 4.2)
-        foot = foot + .55 * groove(z % 4.2 - 2.1, .42) + .55 * groove((x + 3.3 * (course % 2)) % 7.6 - 3.8, .42)
-        d = np.minimum(wall + .14 * p.n1 + .12 * p.n2, foot + .1 * p.n2)
-        # timber frame standing proud of the plaster
-        T_ = None
-        def beam(c, h, along):
-            nonlocal T_
-            b = plank(p, q, c, h, along)
-            T_ = b if T_ is None else np.minimum(T_, b)
-        for cx in (-38.2, -22.5, dx - 9.0, dx + 9.0, 25.5, 36.2):
-            beam((cx, 0, 30), (1.8, 2.9, 24), 2)
-        beam((-1, 0, sill + 1.4), (39, 2.9, 1.7), 0)
-        for x0, x1 in ((-38, dx - 9), (dx + 9, 36)):
-            beam(((x0 + x1) / 2, 0, 27.5), ((x1 - x0) / 2, 2.8, 1.5), 0)
-        beam((-14, 0, 44.0), (25, 2.8, 1.7), 0)
-        for x0, z0, x1, z1 in ((-37, 11, -24, 26), (-36.5, 43, -24, 29), (27, 26, 35, 11), (-21, 29, -5, 43)):
-            L_ = np.hypot(x1 - x0, z1 - z0)
-            n = ((x - x0) * (z1 - z0) - (z - z0) * (x1 - x0)) / L_
-            t = ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / L_
-            T_ = np.minimum(T_, np.maximum(np.maximum(np.abs(n) - 1.35, np.abs(y) - 2.7), np.abs(t - L_ / 2) - L_ / 2))
-        d = np.minimum(d, np.maximum(T_, (edge - 1.6) * .8))
-        # doorway with corner braces, tall enough for a skeleton
-        a = np.abs(x - dx)
-        door = np.maximum(np.maximum(a - 7.2, (a + z - 45.5) * .71), np.maximum(z - 42.5, 1.5 - z))
-        d = np.maximum(d, -np.maximum(door, np.abs(y) - 9))
-        # small window, same trick
-        a = np.abs(x + 13.0)
-        win = np.maximum(np.maximum(a - 4.6, (a + z - 26.8) * .71), 13.6 - z)
-        d = np.maximum(d, -np.maximum(np.maximum(win, np.abs(y) - 9), -np.maximum(np.minimum(a, np.abs(z - 18.4)) - .75, np.abs(y) - .9)))
-        a = np.abs(x + 13.0)
-        shutter = plank(p, q, (-20.0, -3.0, 19.6), (2.2, .9, 6.0), 2)
-        return np.minimum(d, np.maximum(shutter, 13.6 + (-y - 2.6) - z))
+    def gable(p):                                           # end wall with the peak of the roof
+        q = frame(p, right, yaw=45)
+        top = lambda x: np.minimum(62 - .95 * np.abs(x), 45 + 40 * np.clip((13 - x) / 10, 0, 1)) - 15 * np.clip((x - 13) / 9, 0, 1) + .8 * np.sin(x * 1.1)
+        return timber_wall(p, q, half, top, (-21.8, -7.5, 7.5, 21.6), ((-22, 22, 27.5), (-22, 22, 44.0)),
+                           ((-20.5, 26, -9, 11), (-6, 29, 6, 42.5), (9, 11, 20, 26), (-20, 46, -4, 60)), window=0)
 
-    def side(p):                                            # end wall running back, broken off low
-        x, y, z = frame(p, o)
-        edge = z - (30 - .9 * y + 2.0 * np.sin(y * .8)) - 1.1 * p.n2
-        q = [x, y, z]
-        d = np.maximum(np.maximum(np.abs(x - 36.2) - 1.9, np.abs(y - 9.5) - 10.5), edge * .7) + .13 * p.n2
-        foot = np.maximum(np.maximum(np.abs(x - 36.2) - 3.3, np.abs(y - 9.5) - 11.5), z - sill)
-        d = np.minimum(d, foot + .5 * groove(z % 4.2 - 2.1, .42) + .5 * groove(y % 7 - 3.5, .42))
-        return np.minimum(d, np.maximum(plank(p, q, (36.2, 18.4, 14), (2.8, 1.8, 14), 2), edge - 2))
-
-    c = g.on_sand(18, 38, -4)
+    c = g.on_sand(55.5, 62, -4)
 
     def chimney(p):
-        x, y, z = q = frame(p, c, yaw=2, roll=-1.5)
-        w = np.interp(z, [0, 24, 31, 70], [8.4, 8.0, 5.4, 5.0])
-        t = np.interp(z, [0, 24, 31, 70], [7.0, 6.6, 5.0, 4.7])
-        d = np.maximum(np.maximum(np.abs(x) - w, np.abs(y) - t), z - 61 + .4 * x + .9 * p.n2) * .92
+        x, y, z = q = frame(p, c, yaw=45, roll=-1.5)
+        w = np.interp(z, [0, 24, 31, 72], [8.4, 8.0, 5.4, 5.0])
+        t = np.interp(z, [0, 24, 31, 72], [6.6, 6.2, 5.0, 4.7])
+        d = np.maximum(np.maximum(np.abs(x) - w, np.abs(y) - t), z - 64 + .4 * x + .9 * p.n2) * .92
         course = np.floor(z / 4.4)
         d = d + .6 * groove(z % 4.4 - 2.2, .45)
         d = d + .6 * groove((x + 2.6 * (course % 2)) % 6.2 - 3.1, .45) * (np.abs(y) > t - 1.2)
         d = d + .6 * groove((y + 2.6 * (course % 2)) % 6.2 - 3.1, .45) * (np.abs(x) > w - 1.2)
-        d = np.maximum(d, -np.maximum(np.maximum(np.abs(x) - w + 2.2, np.abs(y) - t + 2.2), 42 - z))
-        return d + .16 * p.n2
+        d = np.maximum(d, -np.maximum(np.maximum(np.abs(x) - w + 2.2, np.abs(y) - t + 2.2), 46 - z))
+        hearth = np.maximum(np.maximum(np.abs(x + 0) - 4.4, (np.abs(x) + z - 17.5) * .71), np.maximum(z - 15, -y))
+        return np.maximum(d, -np.maximum(hearth, y - 9)) + .16 * p.n2
 
-    def rafters(p):                                         # fallen roof timbers leaning on the wall
+    def rafters(p):                                         # fallen roof timbers leaning on the walls
         d = None
-        for a, b in (((62, 45, 2), (52, 29.5, 34)), ((77, 44, 3), (70, 29, 30)), ((40, 46, 2), (46, 29.5, 39))):
-            c_ = cap([p.X, p.Y, p.Z], a, b, 2.0)
-            d = c_ if d is None else np.minimum(d, c_)
+        for a, b in (((31, 66, 2), (19, 40.5, 33)), ((43, 52, 2), (30, 29.5, 38)), ((22, 70, 2), (11, 49, 27)), ((35, 58, 2), (54, 38.5, 40))):
+            s = cap([p.X, p.Y, p.Z], a, b, 1.9)
+            d = s if d is None else np.minimum(d, s)
         return d + .3 * np.abs(np.sin(p.X * 1.9 + p.Z * .3)) + .1 * p.n2
 
     def barrel(p):
-        x, y, z = q = [v / .88 for v in frame(p, g.on_sand(80, 14, -1.3), roll=3)]
+        x, y, z = q = [v / .85 for v in frame(p, g.on_sand(67.5, 31.5, -1.3), roll=3)]
         r, th = np.hypot(x, y), np.arctan2(y, x)
         R = 6.3 - .035 * (z - 8.5) ** 2 * .6
         d = np.maximum(r - R, np.abs(z - 8.5) - 8.5) + .35 * groove(((th / (2 * np.pi) * 14) % 1 - .5) * 2.8, .35)
         for zc in (3.2, 13.8):
             d = np.minimum(d, np.maximum(r - R - .35, np.abs(z - zc) - .9))
-        return (np.maximum(d, -np.maximum(r - R + 1.5, 15.6 - z)) + .06 * p.n2) * .88
-
-    lo, hi = (7, 17, -1), (93, 49.8, 70)
-    g.add(front, lo, hi)
-    g.add(side, lo, hi)
-    g.add(chimney, (5, 27, -1), (31, 49.8, 68))
-    g.add(rafters, lo, hi)
-    g.add(barrel, (70, 4, -1), (90, 24, 26))
+        return (np.maximum(d, -np.maximum(r - R + 1.5, 15.6 - z)) + .06 * p.n2) * .85
 
     def beam(p):
-        return plank(p, frame(p, g.on_sand(30, 12.5, .8), yaw=-13, roll=-4), (0, 0, 0), (14, 1.9, 1.9), 0)
-    g.add(beam, (13, 5, -1), (47, 21, 20))
-    jar(g, 90, 8, 9.5, "open", (0, 0, 8))
-    for r in [(8, 13, 2.2, 30, 14, 10), (41, 7, 1.8, -15, 12, 18), (70, 9, 1.6, 40, 15, 12), (95, 40, 2.0, 10, 16, 12)]:
-        rubble(g, *r)
+        return plank(p, frame(p, g.on_sand(37.5, 7.0, .7), yaw=14, roll=-4), (0, 0, 0), (9.5, 1.8, 1.8), 0)
+
+    g.add(eaves, (1, 12, -1), (46, 60, 70))
+    g.add(gable, (29, 12, -1), (74, 60, 74))
+    g.add(chimney, (41, 47, -1), (70, 74, 76))
+    g.add(rafters, (6, 26, -1), (60, 73, 50))
+    g.add(barrel, (59, 23, -1), (74, 40, 26))
+    g.add(beam, (26, 2, -1), (49, 13, 20))
+    jar(g, 7.5, 67, 9.5, "open", (0, 0, 8))
+    for a in [(20, 29.5, 1.5, 30, 14, 10), (68, 68, 2.2, -15, 12, 18), (14, 58, 2.0, 40, 15, 12), (30, 13, 1.3, 10, 16, 12)]:
+        rubble(g, *a)
 
 
 # Every filler starts at rank 3, so the front two ranks are always models.
 # name: (file name, files, ranks, first file, first rank, height, sculpt, drifts)
 # each drift is (x, y, width x, width y, height) of sand banked against the stone
+# squares inside a 3 x 3 block that stay open for models
+FRONT, STEP = ((0, 0), (2, 0)), ((0, 0), (2, 2))
 WELL_SAND = [(29, 9.5, 8, 6, 3.0), (25, 43, 16, 6, 2.5), (9, 30, 5, 10, 1.5)]
-MARCH = ("hauled", "kings_coffin", "cart", "crossroads", "well", "well_right", "cottage")   # these sit on the Empire road
+MARCH = ("hauled", "kings_coffin", "cart", "crossroads", "well", "well_right", "cottage", "kings_coffin_45", "cart_45",
+         "hauled_45", "well_turned", "crossroads_turned")   # these stand beside the dirt track
 SCARAB_SAND = [(25, 40, 20, 9, 4.0), (8, 20, 7, 14, 2.5), (25, 5, 14, 4, -.5)]
 FILLERS = {
     "king": ("filler_75x50_fallen_king", 3, 2, 2, 3, 65.0, king,
@@ -1074,7 +1099,7 @@ FILLERS = {
               [(60, 28, 22, 8, 2.0), (90, 28, 8, 10, 3.0), (15, 33, 12, 8, 2.5)]),
     "throne": ("filler_100x75_throne_room", 4, 3, 3, 3, 72.0, throne,
                [(50, 58, 30, 5, 2.0), (90, 60, 7, 10, 4.0), (10, 58, 8, 9, 3.0)]),
-    # Empire ground from here down
+    # Empire dirt track from here down
     "hauled": ("march_50x75_hauled_jackal", 2, 3, 3, 3, 74.0, hauled, []),
     "kings_coffin": ("march_75x50_kings_coffin", 3, 2, 2, 3, 72.0, kings_coffin,
                      [(37, 44, 18, 6, 1.5)]),
@@ -1085,18 +1110,32 @@ FILLERS = {
     "well": ("march_50x50_well", 2, 2, 3, 3, 66.0, well, WELL_SAND),
     # the same well cut for files 6-7, to go beside another filler in a unit 8 wide
     "well_right": ("march_50x50_well_files_6-7", 2, 2, 6, 3, 66.0, well, WELL_SAND),
-    "cottage": ("march_100x50_cottage", 4, 2, 2, 3, 72.0, cottage,
-                [(56, 24, 9, 9, 4.5), (56, 38, 16, 9, 6.0), (84, 36, 9, 8, 3.0), (18, 26, 10, 7, 1.5)]),
+    "cottage": ("march_75x75_cottage", 3, 3, 2, 3, 78.0, cottage,
+                [(21, 34, 8, 8, 4.0), (37, 46, 16, 14, 4.5), (62, 50, 9, 8, 2.5)], dict(free=FRONT)),
+    # the same pieces turned
+    "kings_coffin_45": ("march_75x75_kings_coffin_45", 3, 3, 2, 3, 72.0, kings_coffin,
+                        [(37, 44, 14, 6, 1.5)], dict(free=STEP, turn=43, centre=(37.5, 25.0))),
+    "cart_45": ("march_75x75_treasure_cart_45", 3, 3, 2, 3, 66.0, cart,
+                [(36, 40, 14, 6, 1.5)], dict(free=((0, 0),), turn=59, centre=(36.5, 19.5))),
+    "hauled_45": ("march_75x75_hauled_jackal_45", 3, 3, 2, 3, 74.0, hauled, [],
+                  dict(free=STEP, turn=48, centre=(25, 38.5))),
+    "well_turned": ("march_50x50_well_turned", 2, 2, 3, 3, 66.0, well, WELL_SAND, dict(turn=-42, centre=(25, 28))),
+    "crossroads_turned": ("march_50x50_crossroads_turned", 2, 2, 3, 3, 72.0, crossroads,
+                          [(16, 35, 13, 7, 3.0), (36, 33, 8, 7, 2.5)], dict(turn=-32, centre=(26, 25))),
+    "jackal_turned": ("filler_50x50_jackal_turned", 2, 2, 3, 3, 68.0, jackal,
+                      [(25, 46, 20, 5, 2.0), (45, 30, 6, 10, 1.5)], dict(turn=-16, centre=(25, 24.8))),
+    "grave_turned": ("filler_50x50_grave_turned", 2, 2, 3, 3, 62.0, grave,
+                     [(25, 44, 18, 5, 3.0)], dict(turn=20, centre=(25, 27))),
 }
 
 
 def style_of(name):
-    return "road" if name in MARCH else "mixed"
+    return "track" if name in MARCH else "mixed"
 
 
 def build(name):
-    fn, files, ranks, file0, rank0, height, sculpt, drift = FILLERS[name]
-    g = Grid(files, ranks, file0, rank0, height, drift, style_of(name))
+    fn, files, ranks, file0, rank0, height, sculpt, drift, *more = FILLERS[name]
+    g = Grid(files, ranks, file0, rank0, height, drift, style_of(name), **(more[0] if more else {}))
     sculpt(g)
     m = g.mesh()
     os.makedirs(OUT, exist_ok=True)

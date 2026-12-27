@@ -5,7 +5,9 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const BASE = 25, FILES = 6, RANKS = 5, N = 84, GAP = 0.15;
 const SAND = new T.Color(0xcfa873), STONE = new T.Color(0xd9d0bd);
-const BARE = { road: new T.Color(0x85837d), field: new T.Color(0x6b4a31) };
+const BARE = { track: new T.Color(0x7d5d3f), field: new T.Color(0x6b4a31), street: new T.Color(0x85837d) }, GRASS = new T.Color(0x6d7a38);
+// Sand colour, or the ground where it shows: earth or cobbles, and grass
+const groundAt = (c, d, ground, bare, grass) => c.copy(SAND).lerp(d.copy(ground || SAND).lerp(GRASS, grass / 255), bare / 255);
 const $ = id => document.getElementById(id);
 const stage = $('stage');
 const number = (r, f) => (r - 1) * FILES + (f - 1) % FILES + 1;    // files 7 and 8 repeat 1 and 2
@@ -13,27 +15,33 @@ const UNITS = { 20: [5, 4], 30: [6, 5], 40: [8, 5] };
 const NAMES = { king: 'Fallen king', scarab: 'Scarab altar', scarab_right: 'Scarab altar (files 6 and 7)', grave: 'Grave stone',
   jackal: 'Jackal statue', coffins: 'Coffins', columns: 'Broken columns', beast: 'Beast skeleton', throne: 'Throne room',
   hauled: 'Jackal on a sledge', kings_coffin: "King's coffin", cart: 'Treasure cart', crossroads: 'Crossroads', well: 'Village well',
-  well_right: 'Village well (files 6 and 7)', cottage: 'Ruined cottage' };
+  well_right: 'Village well (files 6 and 7)', cottage: 'Ruined cottage',
+  kings_coffin_45: "King's coffin at 45°", cart_45: 'Treasure cart at 45°', hauled_45: 'Jackal on a sledge at 45°',
+  well_turned: 'Village well, turned', crossroads_turned: 'Crossroads, turned', jackal_turned: 'Jackal statue, turned', grave_turned: 'Grave stone, turned' };
 // For each setting: the grounds to pick from, and [filler, label, smallest unit, models it replaces]
 const THEMES = {
   desert: {
     grounds: [['mixed', 'Mixed sand'], ['straight', 'Straight ripples'], ['crescent', 'Curved ripples'], ['wide', 'Wide waves'], ['smooth', 'Smooth sand']],
     first: 'coffins',
     fillers: [
-      ['', 'No filler', 20, 0], ['grave', 'Grave stone', 20, 4], ['scarab', 'Scarab altar', 20, 4], ['jackal', 'Jackal statue', 20, 4],
+      ['', 'No filler', 20, 0], ['grave', 'Grave stone', 20, 4], ['grave_turned', 'Grave stone, turned', 20, 4], ['scarab', 'Scarab altar', 20, 4],
+      ['jackal', 'Jackal statue', 20, 4], ['jackal_turned', 'Jackal statue, turned', 20, 4],
       ['coffins', 'Coffins', 20, 6], ['king', 'Fallen king', 20, 6], ['beast', 'Beast skeleton', 30, 8], ['columns', 'Broken columns', 30, 8],
       ['jackal+scarab_right', 'Jackal and scarab', 40, 8], ['coffins+scarab_right', 'Coffins and scarab', 40, 10],
       ['king+scarab_right', 'Fallen king and scarab', 40, 10], ['throne', 'Throne room', 40, 12]],
   },
   empire: {
-    grounds: [['road', 'Cobbled road'], ['field', 'Ploughed field']],
+    grounds: [['track', 'Dirt track'], ['field', 'Ploughed field'], ['street', 'Town street']],
     first: 'kings_coffin',
     fillers: [
-      ['', 'No filler', 20, 0], ['crossroads', 'Crossroads', 20, 4], ['well', 'Village well', 20, 4],
+      ['', 'No filler', 20, 0], ['crossroads', 'Crossroads', 20, 4], ['crossroads_turned', 'Crossroads, turned', 20, 4],
+      ['well', 'Village well', 20, 4], ['well_turned', 'Village well, turned', 20, 4],
       ['kings_coffin', "King's coffin", 20, 6], ['cart', 'Treasure cart', 20, 6], ['hauled', 'Jackal on a sledge', 30, 6],
-      ['cottage', 'Ruined cottage', 30, 8], ['crossroads+well_right', 'Crossroads and well', 40, 8],
+      ['kings_coffin_45', "King's coffin at 45°", 30, 7], ['hauled_45', 'Jackal on a sledge at 45°', 30, 7],
+      ['cart_45', 'Treasure cart at 45°', 30, 8], ['cottage', 'Ruined cottage', 30, 7], ['crossroads+well_right', 'Crossroads and well', 40, 8],
       ['kings_coffin+well_right', "King's coffin and well", 40, 10], ['cart+well_right', 'Treasure cart and well', 40, 10],
-      ['hauled+well_right', 'Jackal on a sledge and well', 40, 10], ['cottage+well_right', 'Ruined cottage and well', 40, 12]],
+      ['hauled+well_right', 'Jackal on a sledge and well', 40, 10], ['cottage+well_right', 'Ruined cottage and well', 40, 11],
+      ['kings_coffin_45+well_right', "King's coffin at 45° and well", 40, 11], ['cart_45+well_right', 'Treasure cart at 45° and well', 40, 12]],
   },
 };
 const theme = () => document.querySelector('input[name=theme]:checked').value;
@@ -45,10 +53,10 @@ const get = async u => {
 };
 
 // One closed solid from a grid of heights. Skirts keep their own normals so edges stay crisp.
-function baseGeometry(h, bare, ground) {
+function baseGeometry(h, bare, grass, ground) {
   const at = i => GAP / 2 + (BASE - GAP) * i / (N - 1) - BASE / 2;
-  const p = [], ix = [], col = [], c = new T.Color();
-  const paint = i => c.lerpColors(SAND, ground || SAND, bare[i] / 255).toArray(col, col.length);
+  const p = [], ix = [], col = [], c = new T.Color(), d = new T.Color();
+  const paint = i => groundAt(c, d, ground, bare[i], grass[i]).toArray(col, col.length);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { p.push(at(i), at(j), h[j * N + i] / 1000); paint(j * N + i); }
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
     const a = j * N + i;
@@ -81,7 +89,8 @@ function fillerGeometry(buf, info) {
   for (let i = 0; i < nv * 3; i++) p[i] = q[i] / 600;
   const stone = new Uint8Array(buf, 8 + nf * 12 + nv * 6, nv), col = new Float32Array(nv * 3), c = new T.Color();
   const bare = new Uint8Array(buf, 8 + nf * 12 + nv * 7, nv);
-  for (let i = 0; i < nv; i++) c.lerpColors(SAND, BARE.road, bare[i] / 255).lerp(STONE, stone[i] / 255).toArray(col, i * 3);
+  const grass = new Uint8Array(buf, 8 + nf * 12 + nv * 8, nv), d = new T.Color();
+  for (let i = 0; i < nv; i++) groundAt(c, d, BARE.track, bare[i], grass[i]).lerp(STONE, stone[i] / 255).toArray(col, i * 3);
   let g = new T.BufferGeometry();
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   g.setAttribute('position', new T.BufferAttribute(p, 3));
@@ -100,7 +109,8 @@ function plan() {
   for (let r = 1; r <= ranks; r++) for (let f = 1; f <= files; f++) {
     const by = fillers.find(n => {
       const i = FILLERS[n];
-      return r >= i.rank && r < i.rank + i.ranks && f >= i.file && f < i.file + i.files;
+      return r >= i.rank && r < i.rank + i.ranks && f >= i.file && f < i.file + i.files
+        && !(i.free || []).some(([a, b]) => f === i.file + a && r === i.rank + b);
     });
     cells.push({ r, f, n: number(r, f), by });
   }
@@ -249,8 +259,8 @@ async function start(on) {
 
   const mat = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const shapes = {}, carved = {};
-  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), bare: new Uint8Array(b, N * N * 60), ground: BARE[s], g: {} }));
-  const baseShape = (s, n) => s.g[n] ||= baseGeometry(...[s.h, s.bare].map(a => a.subarray((n - 1) * N * N, n * N * N)), s.ground);
+  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), bare: new Uint8Array(b, N * N * 60, N * N * 30), grass: new Uint8Array(b, N * N * 90), ground: BARE[s], g: {} }));
+  const baseShape = (s, n) => s.g[n] ||= baseGeometry(...[s.h, s.bare, s.grass].map(a => a.subarray((n - 1) * N * N, n * N * N)), s.ground);
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   // Plain 30 mm people, one to a base, for judging scale.
