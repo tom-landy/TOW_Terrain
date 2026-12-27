@@ -346,5 +346,133 @@
   "file": 2,
   "rank": 3,
   "style": "mixed"
+ },
+ "falcon": {
+  "stl": "filler_50x50_falcon.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "cat": {
+  "stl": "filler_50x50_temple_cat.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "giant_hand": {
+  "stl": "filler_50x50_giant_hand.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "embalmer": {
+  "stl": "filler_75x50_embalmers_table.stl",
+  "files": 3,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "chapel": {
+  "stl": "march_75x50_ruined_chapel.stl",
+  "files": 3,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3,
+  "style": "track"
+ },
+ "camp": {
+  "stl": "march_75x50_abandoned_camp.stl",
+  "files": 3,
+  "ranks": 2,
+  "file": 2,
+  "rank": 3,
+  "style": "track"
+ },
+ "smithy": {
+  "stl": "march_50x50_smithy.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "track"
+ },
+ "barrels": {
+  "stl": "march_50x50_beer_barrels.stl",
+  "files": 2,
+  "ranks": 2,
+  "file": 3,
+  "rank": 3,
+  "style": "track"
+ },
+ "palm_14": {
+  "stl": "filler_25x25_14_palm.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 2,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "obelisk_17": {
+  "stl": "filler_25x25_17_obelisk.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 5,
+  "rank": 3,
+  "style": "mixed"
+ },
+ "fire_21": {
+  "stl": "filler_25x25_21_fire_bowl.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 3,
+  "rank": 4,
+  "style": "mixed"
+ },
+ "coffin_25": {
+  "stl": "filler_25x25_25_standing_coffin.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 1,
+  "rank": 5,
+  "style": "mixed"
+ },
+ "lamp_14": {
+  "stl": "march_25x25_14_lantern.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 2,
+  "rank": 3,
+  "style": "track"
+ },
+ "apple_17": {
+  "stl": "march_25x25_17_apple_tree.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 5,
+  "rank": 3,
+  "style": "track"
+ },
+ "notice_21": {
+  "stl": "march_25x25_21_notice_board.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 3,
+  "rank": 4,
+  "style": "track"
+ },
+ "chimney_25": {
+  "stl": "march_25x25_25_lone_chimney.stl",
+  "files": 1,
+  "ranks": 1,
+  "file": 1,
+  "rank": 5,
+  "style": "track"
  }
 }

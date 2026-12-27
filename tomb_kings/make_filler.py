@@ -8,7 +8,8 @@ import subprocess
 import sys
 import numpy as np
 from make_bases import OUT
-from props import royal_head, rubble, jar, plank, rope
+from props import royal_head, rubble, jar, plank, rope, coffin_shape
+import landmarks
 import more_fillers as more_
 from sculpt import Grid, smin, smax, frame, ell, cap, rbox, groove, glyph, carve
 
@@ -245,31 +246,6 @@ def columns(g):
     g.add(lambda p: drum(p, g.on_sand(66, 14.5, -2.2), -38), (53, 2, -1), (80, 27, 25))
     for r in [(28, 14, 2.4, 20, 14, 10), (72.5, 37, 2.6, -25, 12, 18), (93, 22, 2.2, 40, 15, 12), (49, 41, 2.0, 10, 16, 12), (6, 24, 1.8, 30, 12, 16)]:
         rubble(g, *r)
-
-
-def coffin_shape(p, q, signs):
-    """Mummy case, z from the feet (0) to the crown (37), face towards -y."""
-    x, y, z = q
-    w = np.interp(z, [0, 3, 6, 14, 20, 26, 29, 31, 33, 35.5, 37], [6.2, 6.0, 5.0, 6.0, 6.8, 8.0, 7.4, 5.6, 5.4, 4.6, 3.0])
-    t = np.interp(z, [0, 3, 6, 20, 27, 31, 35.5, 37], [6.0, 5.4, 4.2, 4.6, 4.8, 4.4, 4.0, 2.6])
-    d = (np.sqrt((np.abs(x) / w) ** 2.4 + (np.abs(y) / t) ** 2.4) ** (1 / 1.2) - 1) * 3.6
-    d = np.maximum(d, np.maximum(-z, z - 37))
-    a, front = np.abs(x), y < 0
-    m = [a, y, z]
-    d = d + .6 * groove(np.abs(y) - .2, .4) * (z > 1)                   # the lid seam
-    # headcloth pleats and face
-    cloth = front * (z > 24.5) * (z < 36.5) * (a > 2.9)
-    d = d + .45 * cloth * (np.abs((z * .62 + a * .12) % 1 - .5) > .3)
-    d = np.minimum(d, ell(q, (0, -3.7, 32.6), (2.9, 1.9, 3.2)))
-    d = np.minimum(d, cap(q, (0, -5.4, 33.2), (0, -5.8, 31.9), .5, .65))
-    d = d + .5 * np.clip(1 - ell(m, (1.25, -5.4, 33.4), (.75, 1.5, .5)) / .3, 0, 1) * front
-    d = np.minimum(d, cap(q, (0, -5.0, 29.6), (0, -5.2, 26.2), .85, 1.1))   # beard
-    # crossed arms, collar, bands
-    d = smin(d, cap(m, (6.0, -3.6, 21.5), (-1.6, -4.9, 24.2), 1.15, 1.0), .4)
-    for zc in (6.5, 12.6, 18.7):
-        d = d + .5 * groove(z - zc, .42) * front
-    d = d + carve(x, z, [(0, 9.6, signs[0]), (0, 15.7, signs[1])], y < -2, .7)
-    return d
 
 
 def coffins(g):
@@ -1036,11 +1012,12 @@ FILLERS = {
                      [(25, 44, 18, 5, 3.0)], dict(turn=20, centre=(25, 27))),
 }
 FILLERS.update(more_.FILLERS)
+FILLERS.update(landmarks.FILLERS)
 
 
 def style_of(name):
     """The set of bases a filler is cut to match."""
-    return more_.STYLE.get(name) or ("track" if name in MARCH else "mixed")
+    return more_.STYLE.get(name) or ("track" if name in MARCH + landmarks.MARCH else "mixed")
 
 
 def build(name):

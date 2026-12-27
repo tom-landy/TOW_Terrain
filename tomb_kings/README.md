@@ -86,6 +86,10 @@ numbers of the bases they replace are on the bottom.
 | Fallen king | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
 | Jackal statue | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
 | Cobra statue | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Falcon statue | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Temple cat | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Giant hand | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Embalmer's table | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
 | Sphinx | 6 | 50 x 75 mm | 15, 16, 21, 22, 27, 28 | 30, 40 |
 | River barge | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
 | Beast skeleton | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
@@ -104,6 +108,10 @@ In the Empire:
 | Scarecrow and haystack | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
 | Town fountain | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
 | Village graveyard | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+| Smithy | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Beer barrels | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Ruined chapel | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+| Abandoned camp | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
 | Ruined cottage | 7 | 75 x 75 mm | 15, 20-22, 26-28 | 30, 40 |
 
 In the forest:
@@ -126,6 +134,15 @@ Single trees, one base each. The number in the file name is the base it replaces
 | Young pine | 25 | 30, 40 |
 | Birches | 29 | 30, 40 |
 
+The desert and the Empire have single pieces that work the same way:
+
+| Desert | Empire | Replaces | Fits units of |
+|---|---|---|---|
+| Palm | Lantern | 14 | 20, 30, 40 |
+| Small obelisk | Apple tree | 17 | 20, 30, 40 |
+| Fire bowl | Notice board | 21 | 20, 30, 40 |
+| Standing coffin | Lone chimney | 25 | 30, 40 |
+
 Some fillers have a turned version as well:
 
 | Filler | Models | Size | Replaces | Fits units of |
@@ -141,6 +158,17 @@ with models go there.
 `march_50x50_well_files_6-7.stl` can go next to any of these in a unit of 40. For the desert set, `filler_50x50_scarab_files_6-7.stl` can go next to the coffins, the
 king or the jackal.
 
+## Skirmish tray
+
+`stl/tray/skirmish_tray_<ground>.stl` holds 10 skirmishers, 5 wide and 2 deep, on bases 1 to 5 and 7 to 11 of the same set. It is 206.5 x 68 mm.
+
+- Bases are 14 mm apart side by side and 12 mm apart front to back. The rule is 1" (25.4 mm).
+- The back row stands behind the gaps in the front row, because skirmishers block each other's line of sight.
+- Each pocket has 0.2 mm clearance per side. Print `test_pocket_base_1.stl` first.
+- To change the spacing, edit `SPACE` and `ROW` in `make_tray.py`, then run `python3 make_tray.py && python3 check_tray.py`.
+
+Rules: https://tow.whfb.app/unusual-formations/skirmish-formation
+
 ## Printing (0.4 mm nozzle, no supports)
 
 - Bases: print them on edge, the way they load, at 0.16 mm layers with a 4 mm
@@ -148,7 +176,7 @@ king or the jackal.
 - Fillers: print them upright at 0.12 mm layers, or use adaptive layers. The beam on
   the broken columns is a 10 mm bridge. The ribs on the beast and the
   poles beside the king's coffin are thin, and so are the branches on the trees, so
-  print those slowly. Print the single trees one at a time with a brim.
+  print those slowly. Print the pieces on a single base one at a time with a brim.
 - Print two bases that sit next to each other first. If they are too tight, raise
   `GAP` in `make_bases.py`.
 
@@ -159,3 +187,4 @@ constants at the top of `sand.py` (dune height, ripple depth, tilt) or
 `make_bases.py` (clearance, magnet size), then:
 
     python3 make_bases.py && python3 make_filler.py && python3 check.py
+    python3 make_tray.py && python3 check_tray.py

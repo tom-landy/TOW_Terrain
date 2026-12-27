@@ -1,6 +1,6 @@
 """Pieces used by more than one filler."""
 import numpy as np
-from sculpt import smin, smax, frame, ell, cap, rbox, groove
+from sculpt import smin, smax, frame, ell, cap, rbox, groove, carve
 
 
 def royal_head(g, p, broken=True, flare=.36, drop=30):
@@ -94,4 +94,47 @@ def rope(q, pts, r=.7):
     for s, e in zip(pts, pts[1:]):
         c = cap(q, s, e, r)
         d = c if d is None else np.minimum(d, c)
+    return d
+
+
+def coffin_shape(p, q, signs, upright=False):
+    """Mummy case, z from the feet (0) to the crown (37), face towards -y. An upright one gets a plainer, larger face."""
+    x, y, z = q
+    w = np.interp(z, [0, 3, 6, 14, 20, 26, 29, 31, 33, 35.5, 37], [6.2, 6.0, 5.0, 6.0, 6.8, 8.0, 7.4, 5.6, 5.4, 4.6, 3.0])
+    t = np.interp(z, [0, 3, 6, 20, 27, 31, 35.5, 37], [6.0, 5.4, 4.2, 4.6, 4.8, 4.4, 4.0, 2.6])
+    d = (np.sqrt((np.abs(x) / w) ** 2.4 + (np.abs(y) / t) ** 2.4) ** (1 / 1.2) - 1) * 3.6
+    d = np.maximum(d, np.maximum(-z, z - 37))
+    a, front = np.abs(x), y < 0
+    m = [a, y, z]
+    d = d + .6 * groove(np.abs(y) - .2, .4) * (z > 1)                   # the lid seam
+    # headcloth pleats and face
+    if upright:
+        cloth = front * (z > 23.5) * (z < 37) * (a > 3.7)
+        d = d + .5 * cloth * groove((z + .5 * a) % 2.5 - 1.25, .5)
+        face = ell(q, (0, -3.9, 31.6), (3.7, 2.3, 4.2))
+        face = np.minimum(face, cap(q, (0, -6.0, 32.4), (0, -6.6, 30.6), .6, .85))
+        eye = ell(m, (1.75, -5.6, 32.9), (1.15, .9, .6))
+        face = np.minimum(face + .5 * np.clip(1 - np.abs(eye - .3) / .35, 0, 1) * front, eye)
+        face = face + .5 * groove(z - 29.1, .35) * (a < 1.3) * (y < -4)
+        d = np.minimum(d, face)
+        d = np.minimum(d, np.maximum(np.maximum(np.abs(z - 35.4) - .8, a - 4.2), np.abs(y + 2.6) - 2.3))    # brow band
+        d = np.minimum(d, cap(q, (0, -5.2, 27.6), (0, -5.6, 25.0), .8, 1.1))
+        # headcloth ends hang down either side of the beard, over a wide collar
+        flap = rbox(m, (4.5, -3.2, 24.0), (1.6, 2.5, 4.6), .5)
+        d = np.minimum(d, np.maximum(flap, (-z + 19.4 - y - 3.6) * .7) + .45 * groove(z % 2.2 - 1.1, .45) * front)
+        r = np.hypot(x, z - 25.5)
+        d = np.minimum(d, d - .5 * (r < 9.6) * front * (z < 25)) + .5 * groove(r - 8.0, .4) * front * (a < 2.7) * (z < 24)
+        d = d + .55 * groove(z - 6.0, .45) * front
+        return d + carve(x, (z - 11.0) * .75, [(0, 0, signs[0])], y < -2, .7)
+    cloth = front * (z > 24.5) * (z < 36.5) * (a > 2.9)
+    d = d + .45 * cloth * (np.abs((z * .62 + a * .12) % 1 - .5) > .3)
+    d = np.minimum(d, ell(q, (0, -3.7, 32.6), (2.9, 1.9, 3.2)))
+    d = np.minimum(d, cap(q, (0, -5.4, 33.2), (0, -5.8, 31.9), .5, .65))
+    d = d + .5 * np.clip(1 - ell(m, (1.25, -5.4, 33.4), (.75, 1.5, .5)) / .3, 0, 1) * front
+    d = np.minimum(d, cap(q, (0, -5.0, 29.6), (0, -5.2, 26.2), .85, 1.1))   # beard
+    # crossed arms, collar, bands
+    d = smin(d, cap(m, (6.0, -3.6, 21.5), (-1.6, -4.9, 24.2), 1.15, 1.0), .4)
+    for zc in (6.5, 12.6, 18.7):
+        d = d + .5 * groove(z - zc, .42) * front
+    d = d + carve(x, z, [(0, 9.6, signs[0]), (0, 15.7, signs[1])], y < -2, .7)
     return d

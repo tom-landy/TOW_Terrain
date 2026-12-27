@@ -11,7 +11,9 @@ const BARE = { track: new T.Color(0x7d5d3f), field: new T.Color(0x6b4a31), stree
 const groundAt = (c, d, ground, bare, grass) => c.copy(SAND).lerp(d.copy(ground || SAND).lerp(GRASS, grass / 255), bare / 255);
 const BARK = new T.Color(0x82786a), NEEDLES = new T.Color(0x4f6238);
 FILLERS.tree_17.pine = 41;
-FILLERS.tree_25.pine = 38;   // height where the needles start
+FILLERS.tree_25.pine = 38;
+FILLERS.apple_17.pine = 40;
+FILLERS.palm_14.pine = 46;   // height where the needles start
 const $ = id => document.getElementById(id);
 const stage = $('stage');
 const number = (r, f) => (r - 1) * FILES + (f - 1) % FILES + 1;    // files 7 and 8 repeat 1 and 2
@@ -25,7 +27,11 @@ const NAMES = { king: 'Fallen king', scarab: 'Scarab altar', scarab_right: 'Scar
   sphinx: 'Sphinx', cobra: 'Cobra statue', barge: 'River barge', graveyard: 'Village graveyard', scarecrow: 'Scarecrow and haystack',
   fountain: 'Town fountain', great_oak: 'Hollow oak', fallen_tree: 'Fallen tree', standing_stones: 'Standing stones',
   charcoal_hut: "Charcoal burner's hut", tree_14: 'Bare oak', tree_17: 'Tall pine', tree_20: 'Twisted tree', tree_21: 'Dead trunk',
-  tree_25: 'Young pine', tree_29: 'Birches' };
+  tree_25: 'Young pine', tree_29: 'Birches',
+  falcon: 'Falcon statue', cat: 'Temple cat', giant_hand: 'Giant hand', embalmer: "Embalmer's table", chapel: 'Ruined chapel',
+  camp: 'Abandoned camp', smithy: 'Smithy', barrels: 'Beer barrels', palm_14: 'Palm', obelisk_17: 'Small obelisk',
+  fire_21: 'Fire bowl', coffin_25: 'Standing coffin', lamp_14: 'Lantern', apple_17: 'Apple tree', notice_21: 'Notice board',
+  chimney_25: 'Lone chimney' };
 // For each setting: the grounds to pick from, and [filler, label, smallest unit, models it replaces]
 const THEMES = {
   desert: {
@@ -35,11 +41,15 @@ const THEMES = {
     fillers: [
       ['', 'No filler', 20, 0], ['grave', 'Grave stone', 20, 4], ['grave_turned', 'Grave stone, turned', 20, 4], ['scarab', 'Scarab altar', 20, 4],
       ['jackal', 'Jackal statue', 20, 4], ['jackal_turned', 'Jackal statue, turned', 20, 4], ['cobra', 'Cobra statue', 20, 4],
+      ['falcon', 'Falcon statue', 20, 4], ['cat', 'Temple cat', 20, 4], ['giant_hand', 'Giant hand', 20, 4], ['embalmer', "Embalmer's table", 20, 6],
       ['coffins', 'Coffins', 20, 6], ['king', 'Fallen king', 20, 6], ['sphinx', 'Sphinx', 30, 6],
       ['barge', 'River barge', 30, 8], ['beast', 'Beast skeleton', 30, 8], ['columns', 'Broken columns', 30, 8],
       ['jackal+scarab_right', 'Jackal and scarab', 40, 8], ['cobra+scarab_right', 'Cobra and scarab', 40, 8], ['sphinx+scarab_right', 'Sphinx and scarab', 40, 10],
       ['coffins+scarab_right', 'Coffins and scarab', 40, 10],
-      ['king+scarab_right', 'Fallen king and scarab', 40, 10], ['throne', 'Throne room', 40, 12]],
+      ['king+scarab_right', 'Fallen king and scarab', 40, 10], ['falcon+scarab_right', 'Falcon and scarab', 40, 8], ['cat+scarab_right', 'Temple cat and scarab', 40, 8],
+      ['giant_hand+scarab_right', 'Giant hand and scarab', 40, 8], ['embalmer+scarab_right', "Embalmer's table and scarab", 40, 10], ['throne', 'Throne room', 40, 12],
+      ['palm_14+obelisk_17+fire_21', 'Palm, obelisk and fire bowl', 20, 3], ['palm_14+obelisk_17+fire_21+coffin_25', 'All four single pieces', 30, 4],
+      ['palm_14', 'Palm only', 20, 1], ['obelisk_17', 'Small obelisk only', 20, 1], ['fire_21', 'Fire bowl only', 20, 1], ['coffin_25', 'Standing coffin only', 30, 1]],
   },
   empire: {
     grounds: [['track', 'Dirt track'], ['field', 'Ploughed field'], ['street', 'Town street']],
@@ -47,14 +57,19 @@ const THEMES = {
     fillers: [
       ['', 'No filler', 20, 0], ['crossroads', 'Crossroads', 20, 4], ['crossroads_turned', 'Crossroads, turned', 20, 4],
       ['well', 'Village well', 20, 4], ['well_turned', 'Village well, turned', 20, 4],
-      ['scarecrow', 'Scarecrow and haystack', 20, 4], ['fountain', 'Town fountain', 20, 4], ['graveyard', 'Village graveyard', 20, 6],
+      ['scarecrow', 'Scarecrow and haystack', 20, 4], ['fountain', 'Town fountain', 20, 4], ['smithy', 'Smithy', 20, 4], ['barrels', 'Beer barrels', 20, 4],
+      ['graveyard', 'Village graveyard', 20, 6], ['chapel', 'Ruined chapel', 20, 6], ['camp', 'Abandoned camp', 20, 6],
       ['kings_coffin', "King's coffin", 20, 6], ['cart', 'Treasure cart', 20, 6], ['hauled', 'Jackal on a sledge', 30, 6],
       ['kings_coffin_45', "King's coffin at 45°", 30, 7], ['hauled_45', 'Jackal on a sledge at 45°', 30, 7],
       ['cart_45', 'Treasure cart at 45°', 30, 8], ['cottage', 'Ruined cottage', 30, 7], ['crossroads+well_right', 'Crossroads and well', 40, 8],
+      ['smithy+well_right', 'Smithy and well', 40, 8],
+      ['barrels+well_right', 'Beer barrels and well', 40, 8], ['chapel+well_right', 'Ruined chapel and well', 40, 10], ['camp+well_right', 'Abandoned camp and well', 40, 10],
       ['graveyard+well_right', 'Village graveyard and well', 40, 10],
       ['kings_coffin+well_right', "King's coffin and well", 40, 10], ['cart+well_right', 'Treasure cart and well', 40, 10],
       ['hauled+well_right', 'Jackal on a sledge and well', 40, 10], ['cottage+well_right', 'Ruined cottage and well', 40, 11],
-      ['kings_coffin_45+well_right', "King's coffin at 45° and well", 40, 11], ['cart_45+well_right', 'Treasure cart at 45° and well', 40, 12]],
+      ['kings_coffin_45+well_right', "King's coffin at 45° and well", 40, 11], ['cart_45+well_right', 'Treasure cart at 45° and well', 40, 12],
+      ['lamp_14+apple_17+notice_21', 'Lantern, apple tree and notice board', 20, 3], ['lamp_14+apple_17+notice_21+chimney_25', 'All four single pieces', 30, 4],
+      ['lamp_14', 'Lantern only', 20, 1], ['apple_17', 'Apple tree only', 20, 1], ['notice_21', 'Notice board only', 20, 1], ['chimney_25', 'Lone chimney only', 30, 1]],
   },
   woods: {
     grounds: [['forest', 'Forest floor'], ['path', 'Forest path']],
@@ -117,7 +132,7 @@ function fillerGeometry(buf, info) {
   const stone = new Uint8Array(buf, 8 + nf * 12 + nv * 6, nv), col = new Float32Array(nv * 3), c = new T.Color();
   const bare = new Uint8Array(buf, 8 + nf * 12 + nv * 7, nv);
   const grass = new Uint8Array(buf, 8 + nf * 12 + nv * 8, nv), d = new T.Color();
-  for (let i = 0; i < nv; i++) groundAt(c, d, BARE[info.style], bare[i], grass[i]).lerp(info.style !== 'forest' || info === FILLERS.standing_stones ? STONE : info.pine && p[i * 3 + 2] > info.pine ? NEEDLES : BARK, stone[i] / 255).toArray(col, i * 3);
+  for (let i = 0; i < nv; i++) groundAt(c, d, BARE[info.style], bare[i], grass[i]).lerp((info.style !== 'forest' || info === FILLERS.standing_stones) && !info.pine ? STONE : info.pine && p[i * 3 + 2] > info.pine ? NEEDLES : BARK, stone[i] / 255).toArray(col, i * 3);
   let g = new T.BufferGeometry();
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   g.setAttribute('position', new T.BufferAttribute(p, 3));
@@ -144,12 +159,12 @@ function plan() {
   return { size, files, ranks, fillers, cells, bases: cells.filter(c => !c.by) };
 }
 
-const stlOf = n => `stl/bases/${$('sand').value}/base_${String(n).padStart(2, '0')}.stl`;
+const stlOf = (n, sand) => `stl/bases/${sand}/base_${String(n).padStart(2, '0')}.stl`;
 
 // Joins the needed bases into one STL, spaced out on edge ready to print.
-async function makePlate(bases) {
+async function makePlate(bases, sand = $('sand').value) {
   const need = [...new Set(bases.map(b => b.n))];
-  const files = new Map(await Promise.all(need.map(async n => [n, await get(stlOf(n))])));
+  const files = new Map(await Promise.all(need.map(async n => [n, await get(stlOf(n, sand))])));
   const total = bases.reduce((s, b) => s + files.get(b.n).byteLength - 84, 0);
   const out = new Uint8Array(84 + total), view = new DataView(out.buffer);
   view.setUint32(80, total / 50, true);
@@ -262,6 +277,26 @@ function setup(onChange) {
     }
     b.disabled = false;
   });
+  // the skirmish tray takes bases 1 to 5 and 7 to 11
+  $('t-sand').addEventListener('change', () => { $('t-get').href = `stl/tray/skirmish_tray_${$('t-sand').value}.stl`; });
+  $('t-sand').dispatchEvent(new Event('change'));
+  $('t-plate').hidden = false;
+  $('t-plate').addEventListener('click', async () => {
+    const b = $('t-plate'), sand = $('t-sand').value;
+    b.disabled = true;
+    b.textContent = 'Making the plate...';
+    try {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(await makePlate([1, 2, 3, 4, 5, 7, 8, 9, 10, 11].map(n => ({ n })), sand));
+      a.download = `plate_10_bases_${sand}_skirmish_tray.stl`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      b.textContent = 'Download its 10 bases as one plate';
+    } catch (e) {
+      b.textContent = 'That failed. Try again';
+    }
+    b.disabled = false;
+  });
   drawMap(plan());
   $('planner').hidden = false;
 }
@@ -351,7 +386,7 @@ async function start(on) {
     const at = (f, k) => [(f - 1 + k[0] / 2 - p.files / 2) * BASE, (k[2] - 1 + k[1] / 2 - p.ranks / 2) * BASE];
     const next = p.bases.map(c => {
       const m = new T.Mesh(baseShape(sand, c.n), mat());
-      m.userData = { name: `base ${c.n}`, url: stlOf(c.n), home: at(c.f, [1, 1, c.r]), stand: sand.h[(c.n - 1) * N * N + N * N / 2 + N / 2] / 1000 };
+      m.userData = { name: `base ${c.n}`, url: stlOf(c.n, $('sand').value), home: at(c.f, [1, 1, c.r]), stand: sand.h[(c.n - 1) * N * N + N * N / 2 + N / 2] / 1000 };
       return m;
     });
     for (const n of p.fillers) {
