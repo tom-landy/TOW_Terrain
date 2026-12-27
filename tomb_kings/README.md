@@ -1,7 +1,7 @@
 # Tomb Kings desert bases and unit fillers
 
 Square 25 mm bases for units of 20, 30 and 40, with dunes that carry on from one
-base to the next, and five unit fillers that fit into them.
+base to the next, in five sand patterns, and eight unit fillers that fit into them.
 
 ![bases](preview/bases.jpg)
 ![with filler](preview/bases_with_filler.jpg)
@@ -24,8 +24,22 @@ right and back a rank at a time:
 - Unit of 40 (8 x 5): all 30, plus second copies of 1, 2, 7, 8, 13, 14, 19, 20, 25
   and 26 on the right. `stl/plate_extra_10_for_unit_of_40.stl`
 
-Single bases are in `stl/bases/`. The website can make a plate with only the bases
+Single bases are in `stl/bases/`, in a folder for each sand pattern. The website can make a plate with only the bases
 you need for the filler you picked. The hole is for a 5 x 2 mm magnet.
+
+### Sand patterns
+
+| Folder | Looks like |
+|---|---|
+| `mixed` | A bit of each across the unit. The fillers and the ready-made plates use this one |
+| `straight` | Regular lines |
+| `crescent` | Broken, wavy crests |
+| `wide` | Fewer, bigger waves |
+| `smooth` | Soft swells with a few faint ripples |
+
+The dunes are the same in all five, so you can swap a base for the same number from
+another folder. The ripples won't join up exactly where two patterns meet, but the
+step is under 1 mm.
 
 ## Unit fillers
 
@@ -34,21 +48,25 @@ numbers of the bases they replace are on the bottom.
 
 | Filler | Models | Size | Replaces | Fits units of |
 |---|---|---|---|---|
+| Grave stone | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
 | Scarab altar | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Coffins | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
 | Fallen king | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
-| Tomb gate | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+| Jackal statue | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Beast skeleton | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
 | Broken columns | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
-| Pyramid | 12 | 100 x 75 mm | 15-18, 21-24, 27-30 | 40 |
+| Throne room | 12 | 100 x 75 mm | 15-18, 21-24, 27-30 | 40 |
 
-In a unit of 40, `filler_50x50_scarab_files_6-7.stl` can go next to the king or the
-gate.
+In a unit of 40, `filler_50x50_scarab_files_6-7.stl` can go next to the coffins, the
+king or the jackal.
 
 ## Printing (0.4 mm nozzle, no supports)
 
 - Bases: print them on edge, the way they load, at 0.16 mm layers with a 4 mm
   brim. If you print them flat you will see layer lines all over the sand.
 - Fillers: print them upright at 0.12 mm layers, or use adaptive layers. The beam on
-  the broken columns is a 10 mm bridge.
+  the broken columns is a 10 mm bridge. The ribs on the beast are thin, so print that
+  one slowly.
 - Print two bases that sit next to each other first. If they are too tight, raise
   `GAP` in `make_bases.py`.
 

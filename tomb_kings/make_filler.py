@@ -13,7 +13,10 @@ from sculpt import Grid, smin, smax, frame, ell, cap, rbox, groove, glyph, carve
 
 def colossus(g):
     """Half-buried statue: a skull wearing a striped royal headcloth."""
-    p = frame(g, g.on_sand(27, 27, 7.1), yaw=9, pitch=-13, roll=9)
+    return royal_head(g, frame(g, g.on_sand(27, 27, 7.1), yaw=9, pitch=-13, roll=9))
+
+
+def royal_head(g, p, broken=True):
     x, y, z = p
     f, a = -y, np.abs(x)
     m = [a, y, z]                                   # mirrored half
@@ -51,6 +54,8 @@ def colossus(g):
     snake = smin(snake, cap(p, (0, -11, 13), (0, -5, 14.5), 1.5, 1.3), .8)
     cloth = smin(cloth, snake, 0.8)
     out = np.minimum(s, cloth)
+    if not broken:
+        return out
     # a corner of the headcloth has broken away, and a crack runs from it
     chip = ell(p, (15.5, -3, 8.5), (6.0, 8, 5.0)) + g.n2 * 0.35
     out = smax(out, -chip, 0.3)
@@ -116,22 +121,24 @@ def king(g):
 
 def scarab(g):
     o = g.on_sand(25, 26, 0)
-    lo, hi = (2, 1, -1), (48, 49, 50)
+    up = 9.0
+    lo, hi = (2, 1, -1), (48, 49, 60)
 
     def plinth(p):
         x, y, z = q = frame(p, o, yaw=-4, pitch=2, roll=-3)
-        d = rbox(q, (0, 0, 0), (15.0, 19.0, 9.5), .5)
-        d = np.minimum(d, rbox(q, (0, 0, 10.2), (16.2, 20.2, 1.6), .5))
+        d = rbox(q, (0, 0, 0), (15.0, 19.0, 9.5 + up), .5)
+        d = np.minimum(d, rbox(q, (0, 0, 10.2 + up), (16.2, 20.2, 1.6), .5))
         d = np.minimum(d, rbox(q, (0, 0, -1), (17.4, 21.4, 3.2), .5))
         front, side = np.abs(y) - 19 > np.abs(x) - 15, np.abs(y) - 19 <= np.abs(x) - 15
-        d = d + carve(x * np.sign(-y), z - 5.4, [(-10, 0, 1), (-5, 0, 0), (0, 0, 5), (5, 0, 3), (10, 0, 1)], front)
-        d = d + carve(y * np.sign(x), z - 5.4, [(-14, 0, 4), (-8.4, 0, 2), (-2.8, 0, 3), (2.8, 0, 0), (8.4, 0, 1), (14, 0, 4)], side)
-        chip = ell(q, (15.5, 19, 11), (5, 6, 6)) + .4 * p.n2
+        d = d + .5 * groove(z - 9.6, .4) * (np.maximum(np.abs(x) - 15, np.abs(y) - 19) > -1)
+        d = d + carve(x * np.sign(-y), z - 14.0, [(-10, 0, 1), (-5, 0, 0), (0, 0, 5), (5, 0, 3), (10, 0, 1)], front)
+        d = d + carve(y * np.sign(x), z - 14.0, [(-14, 0, 4), (-8.4, 0, 2), (-2.8, 0, 3), (2.8, 0, 0), (8.4, 0, 1), (14, 0, 4)], side)
+        chip = ell(q, (15.5, 19, 11 + up), (5, 6, 6)) + .4 * p.n2
         return smax(d + .12 * p.n2, -chip, .2)
 
     def beetle(p):
         x, y, z = q = frame(p, (o[0], o[1], o[2]), yaw=-4, pitch=2, roll=-3)
-        z = z - 11.5
+        z = z - 11.5 - up
         q = [x, y, z]
         a = np.abs(x)
         m = [a, y, z]
@@ -167,87 +174,66 @@ def scarab(g):
     rubble(g, 6.8, 40, 1.8, -20, 12, 20)
 
 
-def jackal(g, o, yaw):
-    """A guardian lying on its own block, head up, watching the front."""
-    def fn(p):
-        x, y, z = q = frame(p, o, yaw=yaw)
-        m = [np.abs(x), y, z]
-        d = rbox(q, (0, 0, 0), (4.6, 9.4, 4.0), .4) + .1 * p.n2
-        b = cap(q, (0, 5.5, 6.4), (0, -2.5, 6.8), 2.9, 2.7)
-        b = smin(b, ell(m, (2.0, 5.2, 5.8), (2.0, 3.4, 2.7)), .8)               # haunches
-        b = np.minimum(b, cap(m, (1.7, -1.0, 4.9), (1.7, -8.2, 4.7), 1.35, 1.2))  # forelegs
-        b = smin(b, cap(q, (0, -2.6, 7.2), (0, -4.2, 12.4), 2.6, 1.9), 1.0)     # chest and neck
-        b = smin(b, ell(q, (0, -4.9, 13.4), (2.1, 2.7, 2.0)), .6)
-        b = smin(b, cap(q, (0, -6.2, 13.0), (0, -9.2, 12.0), 1.35, .85), .7)    # muzzle
-        b = smin(b, cap(m, (1.15, -4.0, 14.4), (1.6, -3.3, 18.2), 1.15, .55), .4)  # ears
-        return np.minimum(d, np.maximum(b, 3.2 - z))
-    g.add(fn, (o[0] - 12, o[1] - 13, -1), (o[0] + 12, o[1] + 13, o[2] + 24))
+def jackal(g):
+    """Big guardian dog lying on a carved plinth, head up, watching the front."""
+    o = g.on_sand(25, 25.5, 0)
+    up = 13.0
+    lo, hi = (2, 1, -1), (48, 49.5, 68)
+    tip = dict(yaw=3, pitch=1, roll=-2)
 
+    def plinth(p):
+        x, y, z = q = frame(p, o, **tip)
+        d = rbox(q, (0, 0, 0), (12.5, 20.0, up - 2), .5)
+        d = np.minimum(d, rbox(q, (0, 0, up - 1.4), (13.5, 21.0, 1.4), .5))
+        d = np.minimum(d, rbox(q, (0, 0, -1), (14.8, 22.2, 3.2), .5))
+        front = np.abs(y) - 20 > np.abs(x) - 12.5
+        d = d + carve(x * np.sign(-y), z - 6.8, [(-7.5, 0, 3), (-2.5, 0, 0), (2.5, 0, 4), (7.5, 0, 1)], front)
+        d = d + carve(y * np.sign(x), z - 6.8, [(-15, 0, 2), (-9, 0, 0), (-3, 0, 5), (3, 0, 3), (9, 0, 1), (15, 0, 4)], ~front)
+        chip = ell(q, (-13, 20.5, up), (5, 5, 6)) + .4 * p.n2
+        return smax(d + .12 * p.n2, -chip, .2)
 
-def doorway(q, w, h, depth, y0):
-    """Opening with a pointed top, so it prints without support."""
-    x, y, z = q
-    a = np.abs(x)
-    arch = np.maximum(a - w, (a + (z - h)) * .71)
-    return np.maximum(arch, np.abs(y - y0) - depth)
-
-
-def gate(g):
-    o = g.on_sand(37, 35, -4)
-
-    def wall(p):
-        x, y, z = q = frame(p, o, yaw=0, pitch=0, roll=1.5)
+    def dog(p):
+        x, y, z = frame(p, o, **tip)
+        z = z - up
+        q = [x, y, z]
         a = np.abs(x)
-        H = np.where(a > 11, 43.0, 34.0)
-        lean = z * .085
-        tower = np.maximum(np.maximum(np.abs(a - 19.5) - (11.0 - lean), np.abs(y) - (9.5 - lean)), z - 41)
-        mid = np.maximum(np.maximum(a - 13, np.abs(y) - (7.6 - lean)), z - 32)
-        d = np.minimum(tower, mid) * .98
-        # flared cornices, held under 45 degrees
-        for c, top, hx, hy in ((19.5, 41.0, 7.5, 6.0), (0, 32.0, 11.5, 4.9)):
-            u = np.abs(a - c) if c else a
-            fl = np.clip(z - (top - .5), 0, 3) * .75
-            d = np.minimum(d, np.maximum(np.maximum(u - hx - fl, np.abs(y) - hy - fl), np.abs(z - top - 1.4) - 2.0))
-            roll_ = np.hypot(np.maximum(np.abs(y) - hy - .1, u - hx - .1), z - top + 1) - .75
-            d = np.minimum(d, np.maximum(roll_, np.maximum(u - hx - 1, np.abs(y) - hy - 1)))
-        d = smax(d, -doorway(q, 5.6, 20.5, 7, -7.5), .2)
-        # raised door frame
-        fr = np.maximum(doorway(q, 7.6, 24, 1.0, -7.2 + 0 * z), -doorway(q, 5.6, 20.5, 9, -7.5))
-        d = np.minimum(d, fr)
-        # winged sun over the door
-        face = (y < 0)
-        d = np.minimum(d, ell(q, (0, -5.2, 28.2), (2.2, 1.6, 2.2)))
-        wing = np.maximum(np.abs(z - 28.4 - a * .10) - (2.0 - a * .10), a - 10.5)
-        feather = .35 * (np.abs((a * .8) % 1 - .5) > .32)
-        d = np.minimum(d, np.maximum(wing, np.abs(y + 5.0) - .75 + feather))
-        # signs down each tower, front and back
-        cells = [(s * 19.5, 11 + 6.2 * i, k) for s, ks in ((-1, (2, 0, 3, 5, 1)), (1, (4, 3, 1, 0, 2))) for i, k in enumerate(ks)]
-        d = d + carve(x, z, cells, np.abs(y) > 5)
-        line = np.maximum(groove(np.abs(a - 19.5) - 5.2 + lean * .5, .45), 0) * (z > 7) * (z < 38.5)
-        d = d + .6 * line * (np.abs(y) > 5)
-        for zc in (9.5, 16, 22.5, 29, 35.5):                         # side courses
-            d = d + .5 * groove(z - zc, .4) * (a > 29.5 - lean)
-        # the right tower has lost its top corner
-        brk = (x - 21) * .62 + (z - 38) * .78 + 1.3 * p.n2 - .8 * np.sin(y * .7 + x)
-        d = smax(d, brk, .3)
-        crack = np.abs(x + 21 + 2.2 * np.sin(z * .35) + p.n2 * .4) + 5 * np.clip(20 - z, 0, 9)
-        return d + .9 * np.clip(1 - crack / .5, 0, 1) + .12 * p.n2
+        m = [a, y, z]
+        b = cap(q, (0, 9.5, 6.0), (0, -5, 7.4), 5.7, 5.3)
+        b = smin(b, ell(q, (0, -6.8, 7.2), (5.5, 5.4, 6.8)), 1.5)                # chest
+        b = smin(b, rbox(q, (0, 2.5, 1.5), (4.3, 11.5, 3.0), .6), .6)             # belly sits on the plinth
+        b = smin(b, ell(m, (4.6, 9.8, 5.2), (3.9, 7.8, 6.3)), .7)                # haunches
+        b = smin(b, cap(m, (6.6, 9, 1.5), (6.8, -.5, 1.3), 1.9, 1.6), .5)        # hind feet
+        fore = smin(cap(m, (3.6, -4, 3.0), (3.6, -16, 1.9), 2.6, 1.9), ell(m, (3.6, -17.4, 1.5), (2.3, 2.9, 1.9)), .5)
+        toes = .6 * (groove(a - 2.9, .35) + groove(a - 4.3, .35)) * (y < -17.4)
+        b = smin(b, fore + toes, .5)
+        # neck with a broad collar
+        neck = cap(q, (0, -5.6, 10.0), (0, -8.6, 21.5), 5.2, 3.3)
+        s = z - 14.6 - .45 * (y + 7)
+        neck = neck - .55 * (np.abs(s) < 2.3) + .5 * (groove(s, .35) + groove(np.abs(s) - 1.4, .3))
+        b = smin(b, neck, .9)
+        # head, snout tipped down so it prints without support
+        h = ell(q, (0, -9.4, 23.6), (4.1, 5.0, 3.9))
+        h = smin(h, cap(q, (0, -11.6, 23.0), (0, -17.6, 18.8), 2.9, 1.5), 1.2)
+        h = smin(h, ell(q, (0, -18.4, 19.0), (1.1, .9, .8)), .3)                 # nose
+        h = h + .5 * np.clip(1 - np.abs(z - 21.2 - .72 * (y + 12.9) + .9) / .4, 0, 1) * (y < -13)   # mouth
+        eye = ell(m, (2.8, -12.1, 24.2), (.95, 1.5, .75))
+        h = smin(h, eye, .15)
+        h = h + .5 * np.clip(1 - np.abs(eye - .35) / .3, 0, 1)                   # outlined eyes
+        ear = smin(cap(m, (2.4, -7.6, 25.6), (3.5, -6.4, 35.0), 2.3, .75), cap(m, (2.4, -7.6, 25), (2.6, -7.4, 27), 2.4), .4)
+        ear = smax(ear, -cap(m, (2.7, -10.0, 27.4), (3.7, -7.6, 33.6), 1.5, .5), .3)
+        h = smin(h, ear, .5)
+        b = smin(b, h, .7)
+        # tail hangs down the back of the plinth
+        b = smin(b, cap(q, (0, 15.0, 5.0), (0, 20.2, 1.2), 1.9, 1.6), .6)
+        b = np.minimum(b, cap(q, (0, 20.6, 1.2), (0, 20.9, -8.5), 1.6, 1.3))
+        worn = (x - 3.6) * .5 + (z - 33.0) * .85 + .5 * p.n2                     # tip gone from one ear
+        b = np.where(x > 0, smax(b, worn, .15), b)
+        return np.maximum(b + .08 * p.n2, np.where(y > 19.5, -99, -z - 1))
 
-    def steps(p):
-        q = frame(p, o)
-        d = None
-        for i in range(4):
-            s = rbox(q, (0, -8 - 2.6 * i, 0), (8.6 + 1.1 * i, 6, 9.2 - 1.7 * i), .25)
-            d = s if d is None else np.minimum(d, s)
-        return d + .12 * p.n2
-
-    g.add(wall, (1, 20, -1), (74, 49.5, 60))
-    g.add(steps, (18, 4, -1), (56, 38, 22))
-    jackal(g, g.on_sand(16.5, 14, 1.5), 5)
-    jackal(g, g.on_sand(58, 14, 1.5), -6)
-    rubble(g, 69, 24, 2.8, 30, 14, 10)
-    rubble(g, 70, 9, 1.9, -15, 16, 18)
-    rubble(g, 6, 27, 1.8, 40, 10, 15)
+    g.add(plinth, lo, hi)
+    g.add(dog, lo, hi)
+    rubble(g, 44, 8, 2.2, 25, 14, 12)
+    rubble(g, 6, 41, 2.0, -20, 12, 20)
 
 
 def column(g, x, y, h, top, tilt=(0, 0, 0), seed=0):
@@ -309,53 +295,282 @@ def columns(g):
         rubble(g, *r)
 
 
-def pyramid_at(g, x, y, half, yaw, roll, sink, course):
-    """Smooth casing left near the top and in patches, bare stepped courses below."""
-    o = g.on_sand(x, y, -sink)
-    slope = 1.34                       # height per mm of run, about 53 degrees
+def coffin_shape(p, q, signs):
+    """Mummy case, z from the feet (0) to the crown (37), face towards -y."""
+    x, y, z = q
+    w = np.interp(z, [0, 3, 6, 14, 20, 26, 29, 31, 33, 35.5, 37], [6.2, 6.0, 5.0, 6.0, 6.8, 8.0, 7.4, 5.6, 5.4, 4.6, 3.0])
+    t = np.interp(z, [0, 3, 6, 20, 27, 31, 35.5, 37], [6.0, 5.4, 4.2, 4.6, 4.8, 4.4, 4.0, 2.6])
+    d = (np.sqrt((np.abs(x) / w) ** 2.4 + (np.abs(y) / t) ** 2.4) ** (1 / 1.2) - 1) * 3.6
+    d = np.maximum(d, np.maximum(-z, z - 37))
+    a, front = np.abs(x), y < 0
+    m = [a, y, z]
+    d = d + .6 * groove(np.abs(y) - .2, .4) * (z > 1)                   # the lid seam
+    # headcloth pleats and face
+    cloth = front * (z > 24.5) * (z < 36.5) * (a > 2.9)
+    d = d + .45 * cloth * (np.abs((z * .62 + a * .12) % 1 - .5) > .3)
+    d = np.minimum(d, ell(q, (0, -3.7, 32.6), (2.9, 1.9, 3.2)))
+    d = np.minimum(d, cap(q, (0, -5.4, 33.2), (0, -5.8, 31.9), .5, .65))
+    d = d + .5 * np.clip(1 - ell(m, (1.25, -5.4, 33.4), (.75, 1.5, .5)) / .3, 0, 1) * front
+    d = np.minimum(d, cap(q, (0, -5.0, 29.6), (0, -5.2, 26.2), .85, 1.1))   # beard
+    # crossed arms, collar, bands
+    d = smin(d, cap(m, (6.0, -3.6, 21.5), (-1.6, -4.9, 24.2), 1.15, 1.0), .4)
+    for zc in (6.5, 12.6, 18.7):
+        d = d + .5 * groove(z - zc, .42) * front
+    d = d + carve(x, z, [(0, 9.6, signs[0]), (0, 15.7, signs[1])], y < -2, .7)
+    return d
+
+
+def coffins(g):
+    for x, y, yaw, pitch, roll, signs in ((13, 34, 10, 5, -4, (0, 3)), (32, 37, -3, 4, 3, (5, 2)), (52, 35.5, -9, 6, 6, (4, 0))):
+        o = g.on_sand(x, y, -2.5)
+        def stand(p, o=o, k=(yaw, -pitch, roll), signs=signs):
+            q = frame(p, o, *k)
+            return np.minimum(coffin_shape(p, q, signs), rbox(q, (0, 0, 1), (7.4, 6.6, 3.6), .4)) + .1 * p.n2
+        g.add(stand, (x - 14, y - 14, -1), (x + 14, y + 13, 60))
+
+    # one on its back in the sand, lid pushed aside and the box empty
+    o = g.on_sand(50, 13.5, 1.0)
+    def lying(p):
+        q = frame(p, o, yaw=82, pitch=-90)
+        x, y, z = q
+        w = np.interp(z, [0, 3, 6, 14, 20, 26, 29, 31, 33, 35.5, 37], [6.2, 6.0, 5.0, 6.0, 6.8, 8.0, 7.4, 5.6, 5.4, 4.6, 3.0])
+        side = np.maximum(np.abs(x) - w, np.maximum(-z, z - 37)) * .9
+        case = np.maximum(side, np.abs(y) - 4.6)
+        return np.maximum(case, -np.maximum(side + 1.7, y - 1.5)) + .1 * p.n2
+    g.add(lying, (6, 2, -1), (56, 27, 25))
+    jar(g, 67.5, 15, 13, "jackal")
+    jar(g, 66.5, 29.5, 11, "round")
+    jar(g, 6.5, 14.5, 12, "round")
+    for r in [(60, 6.5, 1.7, 30, 14, 10), (43, 27.5, 1.8, -15, 16, 18), (69, 43, 2.4, 40, 10, 15)]:
+        rubble(g, *r)
+
+
+def jar(g, x, y, h, lid, tilt=(0, 0, 0), sink=1.5, base=None):
+    """Storage jar h mm tall without its stopper."""
+    o = (x, y, base) if base is not None else g.on_sand(x, y, -sink)
 
     def fn(p):
-        a, b, z = frame(p, o, yaw=yaw, roll=roll)
-        k = np.maximum(np.abs(a), np.abs(b))
-        H = half * slope
-        case = (k - (H - z) / slope) * .8 + .35 * groove((z + 1) % (course * 1.5) - course * .75, .3)
-        lvl = np.floor(z / course)
-        core = k - (H - (lvl + 1) * course) / slope + .3
-        along = np.where(np.abs(a) > np.abs(b), b, a)
-        wide = course * 1.7
-        core = core + .55 * groove((along + wide / 2 * (lvl % 2)) % wide - wide / 2, .36)
-        core = core + .5 * (np.sin(lvl * 7.3 + np.floor((along + wide / 2 * (lvl % 2)) / wide) * 4.1) > .55)
-        n = np.sin(a * .21 + 1.3) + np.sin(b * .23 + a * .09 + .4) + .5 * p.n2
-        lost = np.maximum(H * .60 + 2.2 * n - z, z - H - 9)            # below this line it has gone
-        patch = np.hypot(a + half * .55, z - H * .28) - half * .24 + n
-        lost = np.minimum(lost, np.maximum(patch, b))
-        return np.minimum(core * .8, np.maximum(case, lost * .8)) + .1 * p.n2
-    r = half * 1.5
-    g.add(fn, (x - r, y - r, -1), (x + r, y + r, o[2] + half * slope + 4))
-    return o
+        q = frame(p, o, *tilt)
+        a, b, z = q
+        r = np.hypot(a, b)
+        R = h * np.interp(z / h, [0, .1, .35, .62, .82, .9, 1.0], [.22, .25, .33, .37, .29, .25, .29])
+        d = np.maximum(r - R, np.abs(z - h / 2) - h / 2) * .85
+        d = d + .35 * (groove(z - h * .66, .35) + groove(z - h * .28, .35))
+        if lid == "jackal":
+            s = h * .085
+            m = [np.abs(a), b, z]
+            d = np.minimum(d, ell(q, (0, 0, h + 1.6 * s), (2.5 * s, 2.7 * s, 2.7 * s)))
+            d = smin(d, cap(q, (0, -1.6 * s, h + 1.6 * s), (0, -4.0 * s, h + 1.0 * s), 1.2 * s, .75 * s), .5)
+            d = np.minimum(d, cap(m, (1.2 * s, .2 * s, h + 3.2 * s), (1.6 * s, .4 * s, h + 6.2 * s), .95 * s, .5 * s))
+        elif lid == "round":
+            d = np.minimum(d, ell(q, (0, 0, h), (h * .23, h * .23, h * .17)))
+        else:                                                      # open
+            d = np.maximum(d, -np.maximum(r - h * .19, h * .55 - z))
+        return d + .08 * p.n2
+    s = h * .8 + 3
+    g.add(fn, (x - s, y - s, -1), (x + s, y + s, o[2] + h * 1.8 + 2))
 
 
-def pyramid(g):
-    o = pyramid_at(g, 55, 41, 32, 5, 1.5, 3.5, 3.2)
-    pyramid_at(g, 15, 54, 12.5, -12, -3, 2.0, 2.2)
+def grave(g):
+    o = g.on_sand(25, 37, -4)
 
-    def portal(p):
-        x, y, z = q = frame(p, (o[0] + 2.0, o[1] - 24.5, o[2] - 1.5), yaw=5)
-        lean = z * .07
-        d = np.maximum(np.maximum(np.abs(x) - 9 + lean, np.abs(y - 6) - 9 + lean), z - 18.5)
-        fl = np.clip(z - 18, 0, 3) * .75
-        d = np.minimum(d, np.maximum(np.maximum(np.abs(x) - 7.8 - fl, np.abs(y - 6) - 7.8 - fl), np.abs(z - 19.4) - 1.8))
-        d = smax(d, -doorway(q, 3.9, 12.6, 6, -3), .2)
-        d = np.minimum(d, ell(q, (0, -1.6, 16.2), (1.4, 1.3, 1.4)))
-        d = d + .5 * groove(np.abs(x) - 6.2 + lean * .5, .4) * (y < 0) * (z < 17)
+    def stone(p):                      # round-topped grave stone, taller than a skeleton
+        x, y, z = q = frame(p, o, yaw=3, pitch=4, roll=-3)
+        w, spring = 11.0, 31.0
+        flat = np.where(z < spring, np.abs(x) - w, np.hypot(x, z - spring) - w)
+        d = np.maximum(flat, np.abs(y) - 3.0)
+        inner = np.where(z < spring, np.abs(x) - w + 1.6, np.hypot(x, z - spring) - w + 1.6)
+        d = np.maximum(d, np.where(y < 0, -np.maximum(np.maximum(inner, 9 - z), y + 2.4), -9))
+        face = y < 0
+        relief = np.maximum(ell(q, (0, -2.3, 36.6), (2.3, 1.3, 2.3)), -9)
+        wing = np.maximum(np.maximum(np.abs(z - 36.8 - np.abs(x) * .08) - 1.5, np.abs(x) - 7.4), np.abs(y + 2.3) - .75 + .3 * (np.abs((x * .8) % 1 - .5) > .3))
+        d = np.minimum(d, np.minimum(relief, wing))
+        for zc in (32.6, 26.2, 19.8, 13.4):
+            d = np.minimum(d, np.maximum(np.maximum(np.abs(z - zc) - .4, np.abs(x) - w + 1), np.abs(y + 2.3) - .6))
+        rows = ((29.4, (3, 0, 5)), (23.0, (1, 2, 4)), (16.6, (0, 4, 3)))
+        d = d + carve(x, z, [(-5.6 + 5.6 * i, zc, k) for zc, ks in rows for i, k in enumerate(ks)], face, .8)
+        chip = ell(q, (11.5, 0, 37), (4.5, 6, 6)) + .5 * p.n2
+        d = smax(d, -chip, .2)
+        return np.minimum(d, rbox(q, (0, 0, 2), (13.4, 6.0, 5.0), .5)) + .12 * p.n2
+
+    t = g.on_sand(25, 18.5, -3)
+    top = 15.5                         # waist height on a skeleton
+
+    def table(p):
+        x, y, z = q = frame(p, t, yaw=-2)
+        d = np.minimum(rbox(q, (0, 0, top / 2), (12.0, 6.0, top / 2), .4), rbox(q, (0, 0, top + .4), (13.0, 7.0, 1.2), .4))
+        d = d + carve(x, z, [(-7.5, 9.4, 1), (-2.5, 9.4, 5), (2.5, 9.4, 0), (7.5, 9.4, 1)], y < -5)
+        bowl = np.maximum(ell(q, (6.8, -1, top + 3.6), (4.2, 4.2, 3.2)), z - top - 4.0)
+        bowl = np.maximum(bowl, -ell(q, (6.8, -1, top + 4.8), (3.2, 3.2, 2.8)))
+        for bx, by in ((5.6, -1.6), (8.0, -1.4), (6.8, .6)):           # figs
+            bowl = np.minimum(bowl, ell(q, (bx, by, top + 4.0), (1.35, 1.35, 1.3)))
+        loaf = ell(q, (0.4, -2.6, top + 2.0), (2.6, 1.9, 1.8))
+        return np.minimum(d, np.minimum(bowl, loaf)) + .1 * p.n2
+
+    g.add(stone, (7, 26, -1), (43, 48.5, 60))
+    g.add(table, (8, 7, -1), (42, 30, 32))
+    tz = t[2] + top + 1.4
+    jar(g, 17.0, 18.5, 7.5, "jackal", base=tz)
+    jar(g, 23.4, 21.2, 7.0, "round", base=tz)
+    jar(g, 43, 30, 15, "round", (0, 0, 6), 2.5)
+    jar(g, 43.2, 14.5, 12, "open", (0, 0, -8), 3)
+    jar(g, 6.8, 29, 13, "open", (0, 0, -7), 2.5)
+    rubble(g, 7, 10.5, 1.9, 25, 14, 12)
+    rubble(g, 31, 6.2, 1.5, -20, 12, 20)
+
+
+def beast(g):
+    """Bleached skeleton of something large, half swallowed by the sand."""
+    x0, y0 = 60, 27
+    o = g.on_sand(x0, y0, -5)
+
+    def line(x):                       # the spine sags to the sand at the tail
+        t = (x + 24) / 60
+        return 40 - 16 * (t - .3) ** 2 - 22 * np.clip(t - .5, 0, 1) ** 1.4
+
+    def spine(p):
+        x, y, z = q = frame(p, o, yaw=-7)
+        d = None
+        xs = np.linspace(-22.8, 16.2, 9)          # only between ribs that hold it up
+        for i, cx in enumerate(xs):
+            cz = float(line(cx))
+            v = ell(q, (cx, 0, cz), (2.9, 2.5, 2.3))
+            v = np.minimum(v, cap(q, (cx, 0, cz + 1), (cx + 1.4, 0, cz + 5.2), 1.4, .8))
+            d = v if d is None else np.minimum(d, v)
+        return d
+
+    def rib(cx, side, top):
+        h = float(line(cx))
+        spread = 16.5 - .013 * (cx + 6) ** 2
+
+        def fn(p):
+            q = frame(p, o, yaw=-7)
+            d = None
+            ts = np.linspace(0, 1, 15)
+            ts = ts[ts <= top]
+            # bows out from the sand, then sweeps up and forward to the spine
+            out = lambda t: (.80 + .62 * t - .10 * t * t) * (1 - t ** 3.2) ** .85
+            pts = [(cx + 8.0 * (1 - t) ** 1.4, side * (spread * out(t) + .5), t * h) for t in ts]
+            for t, s, e in zip(ts, pts, pts[1:]):
+                c = cap(q, s, e, 1.95 - .45 * t)
+                d = c if d is None else smin(d, c, .3)
+            return d + .08 * p.n2
+        return fn
+
+    lo, hi = (20, 3, -1), (98, 49.8, 55)
+    g.add(spine, lo, hi)
+    snapped = {(1, -1): .45, (3, -1): .62, (4, 1): .5}
+    for i, cx in enumerate(np.arange(-22.8, 19, 7.8)):
+        for side in (-1, 1):
+            g.add(rib(cx, side, snapped.get((i, side), 1)), lo, hi)
+    # snapped ribs further back
+    for cx, side, h in ((32, -1, 9), (31, 1, 13)):
+        def stub(p, cx=cx, side=side, h=h):
+            q = frame(p, o, yaw=-7)
+            return cap(q, (cx, side * 11, 0), (cx + 1, side * (11 - h * .15), h), 1.8, 1.2) + .1 * p.n2
+        g.add(stub, lo, hi)
+
+    s = g.on_sand(17.5, 19, 3.2)
+
+    def skull(p):                      # long-snouted, lying on its jaw
+        q = frame(p, s, yaw=-24, pitch=6, roll=5)
+        x, y, z = q
+        a = np.abs(x)
+        m = [a, y, z]
+        d = ell(q, (0, 7.5, 2), (8.4, 8.2, 7.4))
+        d = smin(d, cap(q, (0, 3, .4), (0, -11.0, -1.0), 5.4, 3.5), 3.0)
+        d = smin(d, ell(m, (6.6, 2.5, .2), (2.6, 5.5, 2.4)), 1.5)            # cheek arches
+        d = smin(d, cap(m, (3.2, 0.5, 5.6), (6.6, 6.5, 7.0), 1.4, 1.1), 1.0)  # brow ridges
+        d = smin(d, cap(m, (4.6, 10, 7.4), (6.8, 14.5, 10.0), 1.9, .9), .8)   # short horns
+        d = smax(d, -ell(m, (5.9, 1.6, 3.2), (2.7, 3.0, 2.4)), .5)            # eyes
+        d = smax(d, -ell(m, (1.5, -13.6, 1.2), (.95, 1.9, 1.3)), .3)          # nostrils
+        tooth = .8 * groove((y + .9) % 2.6 - 1.3, .5) * (z < -1.6) * (y < 0)
+        return np.maximum(d + tooth, -z - 9) + .1 * p.n2
+    g.add(skull, (1, 2, -1), (36, 42, 30))
+
+    def limb(p):                       # leg bone lying loose
+        q = frame(p, g.on_sand(80, 8.2, .6), yaw=9)
+        d = cap(q, (-8, 0, 0), (8, 0, 0), 1.6)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                d = smin(d, ell(q, (sx * 8.8, sy * 1.5, 0), (2.0, 1.8, 1.9)), .6)
+        return d + .08 * p.n2
+    g.add(limb, (66, 2, -1), (94, 16, 18))
+    for r in [(8, 41, 2.2, 30, 14, 10), (93, 42, 2.0, -15, 12, 18), (40, 7, 1.6, 40, 15, 12)]:
+        rubble(g, *r)
+
+
+def throne(g):
+    """Roofless throne room with a life-size seated king."""
+    cx, cy = 50, 46
+    o = g.on_sand(cx, cy, -4)
+    seat = 13.0
+
+    def dais(p):
+        q = frame(p, o)
+        d = rbox(q, (0, 0, 0), (13.5, 15.0, seat), .3)
+        for i in range(3):
+            d = np.minimum(d, rbox(q, (0, -15 - 3.2 * i, 0), (9.0, 4.0, seat - 2.6 - 2.6 * i), .25))
+        x, y, z = q
+        d = d + carve(x, z, [(s * 11.2, 8.8, k) for s, k in ((-1, 0), (1, 5))], y < -14)
+        d = d + .5 * groove(z - seat + 1.6, .4) * (np.maximum(np.abs(x) - 13.5, np.abs(y) - 15) > -1)
         return d + .12 * p.n2
 
-    g.add(portal, (38, 2, -1), (80, 40, 45))
-    jackal(g, g.on_sand(37, 12.5, .5), 4)
-    jackal(g, g.on_sand(76, 12.5, .5), -5)
-    g.add(lambda p: drum(p, g.on_sand(14, 20, -2.4), 58), (1, 5, -1), (30, 35, 25))
-    for r in [(23.5, 30, 2.6, 30, 14, 10), (92, 30, 2.6, -15, 12, 18), (26, 66, 2.4, 40, 15, 12), (93.5, 60, 2.2, 10, 16, 12),
-              (44, 7, 1.8, 30, 12, 16), (7, 36, 1.9, -20, 14, 12)]:
+    def chair(p):
+        q = frame(p, (o[0], o[1] + 3, o[2] + seat))
+        x, y, z = q
+        d = rbox(q, (0, 1, 6), (7.2, 7.0, 6.2), .3)
+        d = np.minimum(d, rbox(q, (0, 7.0, 14), (7.2, 1.8, 14), .4))
+        d = d + carve(y * np.sign(x), z, [(1, 6, 3)], np.abs(x) > 6, .6)
+        return d + .1 * p.n2
+
+    def sitter(p):
+        q = frame(p, (o[0], o[1] + 3, o[2] + seat))
+        x, y, z = q
+        a = np.abs(x)
+        m = [a, y, z]
+        d = rbox(m, (3.0, -8.4, 5.5), (2.2, 2.1, 7.6), 1.4)                  # shins
+        d = np.minimum(d, rbox(m, (3.0, -10.4, .9), (1.9, 3.2, 1.1), .6))     # feet
+        d = smin(d, cap(m, (3.0, -8.2, 12.6), (3.2, 2.5, 13.2), 2.5, 2.9), .8)
+        d = np.minimum(d, rbox(q, (0, -4.0, 11.6), (5.0, 5.6, 2.4), .8))     # kilt
+        w = np.interp(z, [12, 17, 24, 28, 30], [4.6, 4.2, 6.2, 7.2, 5.0])
+        torso = np.maximum((np.sqrt((a / w) ** 2.4 + (np.abs(y - 2.4) / 3.7) ** 2.4) - 1) * 3.4, np.maximum(12 - z, z - 30))
+        d = smin(d, torso, .8)
+        for zc in (18.6, 20.6, 22.6, 24.6):                                # bare ribs
+            d = d + .5 * groove(z - zc - a * .12, .4) * (y < 1) * (a < 5) * (a > .6)
+        d = smin(d, ell(m, (7.3, 2.2, 27.4), (2.3, 2.5, 2.4)), .8)
+        d = smin(d, cap(m, (7.9, 2.2, 27), (7.4, 1.6, 18.0), 1.75, 1.5), .5)
+        d = smin(d, cap(m, (7.4, 1.6, 17.6), (4.0, -6.8, 16.0), 1.55, 1.3), .5)
+        k = .40
+        h = royal_head(p, [x / k, (y - 1.4) / k, (z - 34.4) / k], broken=False) * k
+        d = np.minimum(d, np.maximum(h, 24.5 - z))
+        return d + .07 * p.n2
+
+    top = lambda x: 27 + 5 * np.sin(x * .13 + 1) + 4 * np.sin(x * .31) - 14 * np.exp(-((x - 74) / 9) ** 2)
+    w0 = g.on_sand(50, 67, -4)
+
+    def wall(p):
+        x, y, z = q = frame(p, (0, 67, w0[2]))
+        d = np.maximum(np.maximum(np.abs(x - 50) - 43, np.abs(y) - 3.4 + z * .02), (z - top(x) + 1.0 * p.n2) * .75)
+        for zc in (8, 15, 22):
+            d = d + .5 * groove(z - zc, .4)
+        course = np.floor((z - 1) / 7)
+        d = d + .5 * groove((x + 5 * (course % 2)) % 10 - 5, .4)
+        d = d + carve(x, z, [(12 + 9.5 * i, 18.5, (3, 0, 5, 1, 2, 4, 0, 3, 5)[i]) for i in range(9)], y < 0, .6)
+        return d + .12 * p.n2
+
+    g.add(dais, (34, 18, -1), (66, 64, 25))
+    g.add(chair, (38, 36, -1), (62, 62, 60))
+    g.add(sitter, (36, 32, -1), (64, 60, 74))
+    g.add(wall, (3, 60, -1), (97, 73.5, 45))
+    column(g, 17, 47, 37, "capital", seed=0)
+    column(g, 83, 47, 24, "broken", (0, 0, -4), seed=5)
+    column(g, 17, 19, 13, "broken", seed=4)
+    column(g, 83, 18, 34, "capital", (0, 2, 4), seed=2)
+    g.add(lambda p: drum(p, g.on_sand(68, 27, -2.2), -35), (55, 14, -1), (82, 41, 25))
+    jar(g, 33, 24, 12, "jackal")
+    jar(g, 28.5, 33, 11, "round")
+    for r in [(75, 58, 2.6, 30, 14, 10), (8, 33, 2.0, -15, 12, 18), (37, 10, 1.9, 40, 15, 12), (92, 34, 2.4, 10, 16, 12), (62, 9, 1.6, -20, 14, 12)]:
         rubble(g, *r)
 
 
@@ -366,15 +581,21 @@ SCARAB_SAND = [(25, 40, 20, 9, 4.0), (8, 20, 7, 14, 2.5), (25, 5, 14, 4, -.5)]
 FILLERS = {
     "king": ("filler_75x50_fallen_king", 3, 2, 2, 3, 65.0, king,
              [(27, 33, 21, 13, 5.5), (60, 38, 13, 9, 5.0), (52, 14, 12, 7, 2.2), (27, 9, 10, 4.5, -1.5)]),
-    "scarab": ("filler_50x50_scarab", 2, 2, 3, 3, 46.0, scarab, SCARAB_SAND),
-    # the same altar cut for files 6-7, to go beside the king or gate in a unit 8 wide
-    "scarab_right": ("filler_50x50_scarab_files_6-7", 2, 2, 6, 3, 46.0, scarab, SCARAB_SAND),
-    "gate": ("filler_75x50_tomb_gate", 3, 2, 2, 3, 62.0, gate,
-             [(10, 34, 9, 12, 5.0), (64, 38, 10, 11, 6.5), (37, 47, 26, 5, 2.5)]),
+    "scarab": ("filler_50x50_scarab", 2, 2, 3, 3, 54.0, scarab, SCARAB_SAND),
+    # the same altar cut for files 6-7, to go beside another filler in a unit 8 wide
+    "scarab_right": ("filler_50x50_scarab_files_6-7", 2, 2, 6, 3, 54.0, scarab, SCARAB_SAND),
+    "jackal": ("filler_50x50_jackal", 2, 2, 3, 3, 68.0, jackal,
+               [(25, 46, 20, 5, 3.0), (6, 24, 6, 14, 2.0), (45, 30, 6, 10, 1.5)]),
     "columns": ("filler_100x50_columns", 4, 2, 2, 3, 66.0, columns,
                 [(16, 36, 13, 9, 3.0), (48, 37, 16, 8, 3.5), (84, 36, 12, 9, 4.0), (62, 13, 16, 7, 1.8)]),
-    "pyramid": ("filler_100x75_pyramid", 4, 3, 3, 3, 60.0, pyramid,
-                [(28, 52, 11, 18, 4.0), (82, 56, 12, 16, 5.0), (54, 69, 24, 5, 2.0)]),
+    "coffins": ("filler_75x50_coffins", 3, 2, 2, 3, 56.0, coffins,
+                [(32, 42, 28, 6, 3.0), (30, 15, 14, 6, 1.5), (8, 42, 7, 6, 1.5)]),
+    "grave": ("filler_50x50_grave", 2, 2, 3, 3, 58.0, grave,
+              [(25, 44, 18, 5, 3.0), (42, 32, 7, 10, 1.5), (7, 26, 6, 9, 1.5)]),
+    "beast": ("filler_100x50_beast", 4, 2, 2, 3, 54.0, beast,
+              [(60, 28, 22, 8, 2.0), (90, 28, 8, 10, 3.0), (15, 33, 12, 8, 2.5)]),
+    "throne": ("filler_100x75_throne_room", 4, 3, 3, 3, 72.0, throne,
+               [(50, 58, 30, 5, 2.0), (90, 60, 7, 10, 4.0), (10, 58, 8, 9, 3.0)]),
 }
 
 

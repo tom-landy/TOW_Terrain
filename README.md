@@ -9,5 +9,5 @@ The website is in `site/` and is hosted on Render. To run it on your own compute
 
     bash web/build.sh && python3 -m http.server -d dist
 
-After changing the models, run `python3 web/make_data.py`. After changing
-`web/viewer.js`, run `npm install && npm run bundle` in `web/`.
+After changing the models, run `python3 web/make_data.py`, then bundle again. After changing
+`web/viewer.js`, only bundle: `npm install && npm run bundle` in `web/`.

@@ -35,8 +35,11 @@ def dune(x, y):
     return FLOOR + RIPPLE / 2 + DUNE * (_dune(x, y) - _LO) / (_HI - _LO)
 
 
-def ripple(x, y):
-    u, v = x / W * T, y / D * T
+# Ripple patterns. All sit on the same dunes, so bases with the same number swap freely.
+STYLES = ("mixed", "straight", "crescent", "smooth", "wide")
+
+
+def _straight(u, v):
     k = round(D / 3.6)
     p = k * v - 5 * u + 2.6 * np.sin(2 * u + v) + 1.9 * np.sin(3 * u - 2 * v + 1) \
         + 1.3 * np.sin(5 * u + 3 * v + 2) + 0.8 * np.sin(9 * u - 4 * v)
@@ -44,9 +47,52 @@ def ripple(x, y):
     return RIPPLE / 2 * np.sin(p + 0.35 * np.sin(p)) * fade
 
 
-def sand_height(x, y, pads=True):
+def _crescent(u, v):
+    """Curved crests that bow out, pinch and start again."""
+    k = 2 * round(D / 4.8 / 2)
+    p = k * v + 4 * u + 1.6 * np.sin(2 * u + v + .4) + 1.1 * np.sin(3 * u - 2 * v)
+    q = round(W / 17) * u + 1.3 * np.sin(2 * u - 3 * v + 1) + .9 * np.sin(u + 4 * v)
+    cell = np.cos(p / 2) * np.cos(q) + .35 * np.sin(p / 2 + 1) * np.cos(2 * q + 1 + v)
+    p = p + 1.75 * cell
+    s = np.sin(p + .5 * np.sin(p))
+    return RIPPLE * .62 * s * (.72 + .28 * np.cos(q + p / 2))
+
+
+def _smooth(u, v):
+    """Wind-swept sand: soft swells, with fine ripples only in patches."""
+    p = round(D / 15) * v + 5 * u + 1.6 * np.sin(2 * u - v + 1) + 1.0 * np.sin(4 * u + 2 * v)
+    swell = np.sin(p + .5 * np.sin(p)) * (.75 + .25 * np.sin(3 * u - 2 * v))
+    q = round(D / 3.0) * v + 7 * u + 2.4 * np.sin(2 * u + v + 3) + 1.5 * np.sin(4 * u - 3 * v)
+    patch = np.clip((np.sin(2 * u + v + 1) + .7 * np.sin(u - 2 * v) + .4 * np.sin(4 * u + 3 * v) + .5) / 1.9, 0, 1)
+    patch = patch * patch * (3 - 2 * patch)
+    return RIPPLE * .50 * swell + RIPPLE * .34 * patch * np.sin(q + .3 * np.sin(q))
+
+
+def _wide(u, v):
+    """Broad, deep waves that split and join."""
+    p = round(D / 7.4) * v + 3 * u + 1.5 * np.sin(2 * u + v + 1) + 1.1 * np.sin(3 * u - v) + .7 * np.sin(5 * u + 2 * v)
+    fork = .5 * np.sin(p / 1 + 3 * np.sin(3 * u + 1) + 1) * (.5 + .5 * np.sin(2 * u - v + 2))
+    s = np.sin(p + .55 * np.sin(p)) + .35 * fork
+    return RIPPLE * .72 * s + RIPPLE * .10 * np.sin(round(D / 2.6) * v + 6 * u + 2 * np.sin(3 * u + v))
+
+
+def ripple(x, y, style="mixed"):
+    u, v = x / W * T, y / D * T
+    one = {"straight": _straight, "crescent": _crescent, "smooth": _smooth, "wide": _wide}
+    if style != "mixed":
+        return one[style](u, v)
+    # patches of each, a few bases across, melting into one another
+    w = [np.exp(4.0 * s) for s in (
+        np.sin(u + v + .3) + .5 * np.sin(2 * u - v),
+        np.sin(u - v + 2.2) + .5 * np.sin(2 * v + u + 1),
+        np.sin(2 * u + v + 4.0) + .5 * np.sin(u - 2 * v),
+        np.sin(v - 2 * u + 5.4) + .5 * np.sin(u + 2 * v + 3))]
+    return sum(k * f(u, v) for k, f in zip(w, one.values())) / sum(w)
+
+
+def sand_height(x, y, style="mixed", pads=True):
     x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    h, r = dune(x, y), ripple(x, y)
+    h, r = dune(x, y), ripple(x, y, style)
     if pads:
         cx = (np.floor(x / BASE) + .5) * BASE
         cy = (np.floor(y / BASE) + .5) * BASE

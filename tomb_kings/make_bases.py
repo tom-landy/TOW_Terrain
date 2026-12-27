@@ -3,7 +3,7 @@ import os
 import numpy as np
 import trimesh
 import manifold3d as m3
-from sand import BASE, FILES, RANKS, sand_height
+from sand import BASE, FILES, RANKS, STYLES, sand_height
 
 GAP = 0.15         # total clearance per base, so ranks do not creep wider
 STEP = 0.3         # surface sampling
@@ -73,13 +73,13 @@ def underside(n):
     return cut
 
 
-def base(rank, file):
+def base(rank, file, style="mixed"):
     x0, y0 = (file - 1) * BASE, (rank - 1) * BASE
     # hold samples inside this base's own cell so pads use the right centre
     n = int(round((BASE - GAP) / STEP)) + 1
     s = np.linspace(GAP / 2, BASE - GAP / 2, n)
     X, Y = np.meshgrid(x0 + s, y0 + s)
-    m = heightfield(s - BASE / 2, s - BASE / 2, sand_height(X, Y))
+    m = heightfield(s - BASE / 2, s - BASE / 2, sand_height(X, Y, style))
     return m - underside(number(rank, file))
 
 
@@ -102,15 +102,21 @@ def plate(ms, cols, path, gap=7.0):
     trimesh.util.concatenate([tri(m) for m in out]).export(path)
 
 
-if __name__ == "__main__":
-    os.makedirs(OUT + "/bases", exist_ok=True)
+def make(style):
+    os.makedirs(f"{OUT}/bases/{style}", exist_ok=True)
     made = {}
     for r in range(1, RANKS + 1):
         for f in range(1, FILES + 1):
             n = number(r, f)
-            made[n] = on_edge(base(r, f).simplify(0.012))
-            tri(made[n]).export(f"{OUT}/bases/base_{n:02d}.stl")
-    unit = lambda files, ranks: [made[number(r, f)] for r in ranks for f in files]
-    plate(unit(range(1, 6), range(1, 5)), 5, OUT + "/plate_unit_of_20.stl")
-    plate(unit(range(1, 7), range(1, 6)), 6, OUT + "/plate_unit_of_30.stl")
-    plate(unit((7, 8), range(1, 6)), 5, OUT + "/plate_extra_10_for_unit_of_40.stl")
+            made[n] = on_edge(base(r, f, style).simplify(0.015))
+            tri(made[n]).export(f"{OUT}/bases/{style}/base_{n:02d}.stl")
+    if style == "mixed":
+        unit = lambda files, ranks: [made[number(r, f)] for r in ranks for f in files]
+        plate(unit(range(1, 6), range(1, 5)), 5, OUT + "/plate_unit_of_20.stl")
+        plate(unit(range(1, 7), range(1, 6)), 6, OUT + "/plate_unit_of_30.stl")
+        plate(unit((7, 8), range(1, 6)), 5, OUT + "/plate_extra_10_for_unit_of_40.stl")
+
+
+if __name__ == "__main__":
+    for s in STYLES:
+        make(s)

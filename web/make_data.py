@@ -1,9 +1,9 @@
-"""Compact viewer data for the site: site/bases.bin and site/fillers/."""
+"""Compact viewer data for the site: site/sand/ and site/fillers/."""
 import json, os, sys
 import numpy as np, trimesh, fast_simplification
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(R, "tomb_kings"))
-from sand import BASE, FILES, RANKS, sand_height
+from sand import BASE, FILES, RANKS, STYLES, sand_height
 from make_bases import GAP
 from make_filler import FILLERS
 from sculpt import Grid
@@ -11,8 +11,10 @@ from sculpt import Grid
 N = 84                                   # samples per side, 16-bit heights in 1/1000 mm
 s = np.linspace(GAP / 2, BASE - GAP / 2, N)
 X, Y = np.meshgrid(s, s)
-h = [sand_height(X + f * BASE, Y + r * BASE) for r in range(RANKS) for f in range(FILES)]
-np.round(np.array(h) * 1000).astype("<u2").tofile(os.path.join(R, "site/bases.bin"))
+os.makedirs(os.path.join(R, "site/sand"), exist_ok=True)
+for style in STYLES:
+    h = [sand_height(X + f * BASE, Y + r * BASE, style) for r in range(RANKS) for f in range(FILES)]
+    np.round(np.array(h) * 1000).astype("<u2").tofile(os.path.join(R, f"site/sand/{style}.bin"))
 
 os.makedirs(os.path.join(R, "site/fillers"), exist_ok=True)
 info = {}

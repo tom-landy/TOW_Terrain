@@ -11,30 +11,31 @@ def overhang(m, lim=50):
     bad = (down > np.sin(np.radians(lim))) & (m.triangles_center[:, 2] > .3)
     return m.area_faces[bad].sum(), m.area
 
-tiles, bad = {}, []
-for p in sorted(glob.glob(OUT + "/bases/*.stl")):
-    m = trimesh.load(p)
-    n = int(p[-6:-4]); r, f = (n - 1) // FILES + 1, (n - 1) % FILES + 1
-    if not (m.is_watertight and m.volume > 0 and m.body_count == 1): bad.append(p)
-    o, a = overhang(m)
-    w = m.copy(); w.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
-    w.apply_translation(-w.bounds[0] + [GAP / 2, GAP / 2, 0])
-    tiles[r, f] = w, o / a, m.extents
-print("bases", len(tiles), "faulty", bad)
-e = np.array([t[2] for t in tiles.values()])
-print("width/depth %.2f-%.2f mm, thickest %.1f-%.1f mm" % (e[:, 1:].min(), e[:, 1:].max(), e[:, 0].min(), e[:, 0].max()))
-print("worst overhang share %.1f%%" % (100 * max(t[1] for t in tiles.values())))
-
 def edge(w, axis, hi):
     v = w.vertices; c = v[:, axis]
     k = (np.abs(c - (c.max() if hi else c.min())) < .03) & (v[:, 2] > 1)
     q = v[k][:, [1 - axis, 2]]; q = q[np.argsort(q[:, 0])]
     return np.interp(np.linspace(.2, 24.8, 100), q[:, 0], q[:, 1])
-gap = []
-for (r, f), (w, *_) in tiles.items():      # wraps, so also proves a second set continues
-    gap.append(np.abs(edge(w, 0, 1) - edge(tiles[r, f % FILES + 1][0], 0, 0)).max())
-    gap.append(np.abs(edge(w, 1, 1) - edge(tiles[r % RANKS + 1, f][0], 1, 0)).max())
-print("height step across %d seams: worst %.3f mm" % (len(gap), max(gap)))
+for style in STYLES:
+    tiles, bad = {}, []
+    for p in sorted(glob.glob(f"{OUT}/bases/{style}/*.stl")):
+        m = trimesh.load(p)
+        n = int(p[-6:-4]); r, f = (n - 1) // FILES + 1, (n - 1) % FILES + 1
+        if not (m.is_watertight and m.volume > 0 and m.body_count == 1): bad.append(p)
+        o, a = overhang(m)
+        w = m.copy(); w.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+        w.apply_translation(-w.bounds[0] + [GAP / 2, GAP / 2, 0])
+        tiles[r, f] = w, o / a, m.extents
+    gap = []
+    for (r, f), (w, *_) in tiles.items():      # wraps, so also proves files 7 and 8 fit
+        gap.append(np.abs(edge(w, 0, 1) - edge(tiles[r, f % FILES + 1][0], 0, 0)).max())
+        gap.append(np.abs(edge(w, 1, 1) - edge(tiles[r % RANKS + 1, f][0], 1, 0)).max())
+    e = np.array([t[2] for t in tiles.values()])
+    g = np.linspace(0, 150, 1501); swap = 0          # step if a base from this set sits in the mixed set
+    for q in range(FILES): swap = max(swap, np.abs(sand_height(q * 25 + .1, g[:1250] , style) - sand_height(q * 25 + .1, g[:1250])).max())
+    for q in range(RANKS): swap = max(swap, np.abs(sand_height(g[:1500], q * 25 + .1, style) - sand_height(g[:1500], q * 25 + .1)).max())
+    print("%-9s %d bases, faulty %s, width %.2f-%.2f, thickest %.1f, overhang %.1f%%, worst seam %.3f, step against mixed %.2f mm" % (
+        style, len(tiles), bad, e[:, 1:].min(), e[:, 1:].max(), e[:, 0].max(), 100 * max(t[1] for t in tiles.values()), max(gap), swap))
 tilt = []
 for r in range(RANKS):
     for f in range(FILES):

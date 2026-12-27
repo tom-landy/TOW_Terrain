@@ -1,4 +1,7 @@
 """Distance-field sculpting: a voxel grid, basic shapes, and turning it into a mesh."""
+import io
+
+import trimesh
 import os
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -67,19 +70,25 @@ class Grid:
         vol = smin(self.vol + 0.07 * self.n1, sand, 0.9).astype(np.float32)
         vol[:, :, 0] = np.maximum(vol[:, :, 0], -10)
         vol = np.pad(vol, 1, constant_values=5.0)
-        v, f, _, _ = marching_cubes(vol, 0.0)
-        v = (v - 1) * VOX - 1
-        solid = man(v, f[:, ::-1])
-        if solid.volume() < 0:
-            solid = man(v, f)
-        solid = max(solid.decompose(), key=lambda q: q.volume())
-        solid = solid ^ box(GAP / 2, GAP / 2, self.sx - GAP / 2, self.sy - GAP / 2, 0, 200)
-        for i in range(self.files):    # numbered with the bases it replaces
-            for j in range(self.ranks):
-                solid -= underside(number(self.rank0 + j, self.file0 + i)) \
-                    .translate([(i + .5) * BASE, (j + .5) * BASE, 0])
-        parts = tri(solid.simplify(0.025)).split(only_watertight=False)
-        return max(parts, key=lambda q: len(q.faces))            # drop trapped pores
+        for level in (0, .012, -.012, .024):       # a hair thicker or thinner if a surface just touches itself
+            v, f, _, _ = marching_cubes(vol, level)
+            v = (v - 1) * VOX - 1
+            solid = man(v, f[:, ::-1])
+            if solid.volume() < 0:
+                solid = man(v, f)
+            solid = max(solid.decompose(), key=lambda q: q.volume())
+            solid = solid ^ box(GAP / 2, GAP / 2, self.sx - GAP / 2, self.sy - GAP / 2, 0, 200)
+            for i in range(self.files):    # numbered with the bases it replaces
+                for j in range(self.ranks):
+                    solid -= underside(number(self.rank0 + j, self.file0 + i)) \
+                        .translate([(i + .5) * BASE, (j + .5) * BASE, 0])
+            parts = tri(solid.simplify(.025)).split(only_watertight=False)
+            best = max(parts, key=lambda q: len(q.faces))        # drop trapped pores
+            # rounding in the STL can fold a tiny edge shut, so read it back to be sure
+            back = trimesh.load(io.BytesIO(best.export(file_type="stl")), file_type="stl")
+            if back.is_watertight and back.body_count == 1:
+                return best
+        raise RuntimeError("no clean mesh")
 
 
 def smin(a, b, k):

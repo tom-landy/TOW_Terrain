@@ -8,11 +8,14 @@ const $ = id => document.getElementById(id);
 const stage = $('stage');
 const number = (r, f) => (r - 1) * FILES + (f - 1) % FILES + 1;    // files 7 and 8 repeat 1 and 2
 const UNITS = { 20: [5, 4], 30: [6, 5], 40: [8, 5] };
-const NAMES = { king: 'Fallen king', scarab: 'Scarab altar', scarab_right: 'Scarab altar (files 6 and 7)', gate: 'Tomb gate', columns: 'Broken columns', pyramid: 'Pyramid' };
+const NAMES = { king: 'Fallen king', scarab: 'Scarab altar', scarab_right: 'Scarab altar (files 6 and 7)', grave: 'Grave stone',
+  jackal: 'Jackal statue', coffins: 'Coffins', columns: 'Broken columns', beast: 'Beast skeleton', throne: 'Throne room' };
 const CHOICES = [
-  ['', 'No filler', 20], ['scarab', 'Scarab altar, 4 models', 20], ['king', 'Fallen king, 6 models', 20], ['gate', 'Tomb gate, 6 models', 20],
-  ['columns', 'Broken columns, 8 models', 30], ['king+scarab_right', 'Fallen king and scarab, 10 models', 40],
-  ['gate+scarab_right', 'Tomb gate and scarab, 10 models', 40], ['pyramid', 'Pyramid, 12 models', 40],
+  ['', 'No filler', 20], ['grave', 'Grave stone, 4 models', 20], ['scarab', 'Scarab altar, 4 models', 20],
+  ['coffins', 'Coffins, 6 models', 20], ['king', 'Fallen king, 6 models', 20], ['jackal', 'Jackal statue, 4 models', 20],
+  ['beast', 'Beast skeleton, 8 models', 30], ['columns', 'Broken columns, 8 models', 30],
+  ['coffins+scarab_right', 'Coffins and scarab, 10 models', 40], ['king+scarab_right', 'Fallen king and scarab, 10 models', 40],
+  ['jackal+scarab_right', 'Jackal and scarab, 8 models', 40], ['throne', 'Throne room, 12 models', 40],
 ];
 
 const get = async u => {
@@ -80,7 +83,7 @@ function plan() {
   return { size, files, ranks, fillers, cells, bases: cells.filter(c => !c.by) };
 }
 
-const stlOf = n => `stl/bases/base_${String(n).padStart(2, '0')}.stl`;
+const stlOf = n => `stl/bases/${$('sand').value}/base_${String(n).padStart(2, '0')}.stl`;
 
 // Joins the needed bases into one STL, spaced out on edge ready to print.
 async function makePlate(bases) {
@@ -127,10 +130,11 @@ function setChoices() {
 
 function setup(onChange) {
   setChoices();
-  $('filler').value = 'king';
+  $('filler').value = 'coffins';
   const change = () => { drawMap(plan()); onChange(); };
   $('unit').addEventListener('change', () => { setChoices(); change(); });
   $('filler').addEventListener('change', change);
+  $('sand').addEventListener('change', change);
   $('plate').addEventListener('click', async () => {
     const p = plan(), b = $('plate');
     b.disabled = true;
@@ -138,7 +142,7 @@ function setup(onChange) {
     try {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(await makePlate(p.bases));
-      a.download = `plate_${p.bases.length}_bases_unit_of_${p.size}${p.fillers.length ? '_with_' + p.fillers.join('_') : ''}.stl`;
+      a.download = `plate_${p.bases.length}_bases_${$('sand').value}_unit_of_${p.size}${p.fillers.length ? '_with_' + p.fillers.join('_') : ''}.stl`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       drawMap(plan());
@@ -152,7 +156,6 @@ function setup(onChange) {
 }
 
 async function start(on) {
-  const heights = new Uint16Array(await get('bases.bin'));
   const r = new T.WebGLRenderer({ antialias: true, alpha: true });
   r.setPixelRatio(Math.min(devicePixelRatio, 2));
   r.shadowMap.enabled = true;
@@ -179,7 +182,8 @@ async function start(on) {
 
   const mat = carved => new T.MeshStandardMaterial(carved ? { vertexColors: true, roughness: 0.95 } : { color: SAND, roughness: 0.95 });
   const shapes = {}, carved = {};
-  const baseShape = n => shapes[n] ||= baseGeometry(heights.subarray((n - 1) * N * N, n * N * N));
+  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b), g: {} }));
+  const baseShape = (s, n) => s.g[n] ||= baseGeometry(s.h.subarray((n - 1) * N * N, n * N * N));
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   let parts = [], picked = null, turn = 0, aimed = false;
@@ -212,10 +216,10 @@ async function start(on) {
     draw();
   };
   const show = async () => {
-    const p = plan(), mine = ++turn;
+    const p = plan(), mine = ++turn, sand = await sandOf($('sand').value);
     const at = (f, k) => [(f - 1 + k[0] / 2 - p.files / 2) * BASE, (k[2] - 1 + k[1] / 2 - p.ranks / 2) * BASE];
     const next = p.bases.map(c => {
-      const m = new T.Mesh(baseShape(c.n), mat());
+      const m = new T.Mesh(baseShape(sand, c.n), mat());
       m.userData = { name: `base ${c.n}`, url: stlOf(c.n), home: at(c.f, [1, 1, c.r]) };
       return m;
     });
@@ -230,7 +234,7 @@ async function start(on) {
     parts = next;
     for (const m of parts) { m.castShadow = m.receiveShadow = true; scene.add(m); }
     place();
-    document.documentElement.dataset.viewer = $('unit').value + $('filler').value;
+    document.documentElement.dataset.viewer = $('unit').value + $('filler').value + $('sand').value;
   };
 
   const ray = new T.Raycaster();
