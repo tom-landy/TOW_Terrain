@@ -1,5 +1,6 @@
 """Compact viewer data for the site: site/sand/, site/fillers/ and site/trays/."""
 import json, os, sys
+from multiprocessing import Pool
 import numpy as np, trimesh, fast_simplification
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, os.path.join(R, "tomb_kings"))
@@ -51,15 +52,23 @@ for name, (fn, files, ranks, file0, rank0, _h, _s, drift, *more) in FILLERS.item
 json.dump(info, open(os.path.join(R, "web/fillers.json"), "w"), indent=1)
 
 os.makedirs(os.path.join(R, "site/trays"), exist_ok=True)
-for style in STYLES:                     # same layout as a filler, but xyz in 1/300 mm because it is wider, and second colour in place of stone
-    m = trimesh.load(os.path.join(R, f"tomb_kings/stl/tray/skirmish_tray_{style}.stl"))
-    v, f = fast_simplification.simplify(m.vertices.astype("f4"), m.faces, target_count=min(50000, len(m.faces) - 1))
-    x, y = v[:, 0].astype(float), v[:, 1].astype(float)
-    with open(os.path.join(R, f"site/trays/{style}.bin"), "wb") as o:
-        np.array([len(v), len(f)], "<u4").tofile(o)
-        f.astype("<u4").tofile(o)
-        np.round(np.clip(v, 0, None) * 300).astype("<u2").tofile(o)
-        for value in (lambda a, b: accent(a, b, style), lambda a, b: relief(a, b, style)[1], lambda a, b: turf(a, b, style)):
-            np.round(np.clip(tray.blend(x, y, value), 0, 1) * 255).astype("u1").tofile(o)
-spots = [dict(r=r, f=f, x=x + BASE / 2 - tray.SX / 2, y=y + BASE / 2 - tray.SY / 2) for r, f, x, y in tray.SPOTS]
-json.dump(dict(width=tray.SX, depth=tray.SY, floor=tray.FLOOR, spots=spots), open(os.path.join(R, "web/tray.json"), "w"), indent=1)
+
+
+def tray_data(style):                    # same layout as a filler, but xyz in 1/250 mm because it is wider, and second colour in place of stone
+    for kind, t in tray.TRAYS.items():
+        m = tray.tri(tray.tray(kind, style))
+        v, f = fast_simplification.simplify(m.vertices.astype("f4"), m.faces, target_count=min(45000, len(m.faces) - 1))
+        x, y = v[:, 0].astype(float), v[:, 1].astype(float)
+        with open(os.path.join(R, f"site/trays/{kind}_{style}.bin"), "wb") as o:
+            np.array([len(v), len(f)], "<u4").tofile(o)
+            f.astype("<u4").tofile(o)
+            np.round(np.clip(v, 0, None) * 250).astype("<u2").tofile(o)
+            for value in (lambda a, b: accent(a, b, style), lambda a, b: relief(a, b, style)[1], lambda a, b: turf(a, b, style)):
+                np.round(np.clip(tray.blend(t, x, y, value), 0, 1) * 255).astype("u1").tofile(o)
+
+
+with Pool(4) as pool:
+    pool.map(tray_data, STYLES, 1)
+json.dump({kind: dict(files=t.files, ranks=t.ranks, width=t.sx, depth=t.sy, floor=tray.FLOOR,
+                      spots=[dict(r=r, f=f, x=x + BASE / 2 - t.sx / 2, y=y + BASE / 2 - t.sy / 2) for r, f, x, y in t.spots])
+           for kind, t in tray.TRAYS.items()}, open(os.path.join(R, "web/trays.json"), "w"), indent=1)

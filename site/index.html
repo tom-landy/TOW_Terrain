@@ -43,8 +43,9 @@ button.btn{font:inherit;font-weight:600;border:0;cursor:pointer}
 .order p,section>p{margin:0 0 14px;max-width:62ch;color:#d4dbe7}
 #map{display:grid;grid-template-columns:repeat(var(--files,6),1fr);gap:3px;max-width:calc(var(--files,6)*56px)}
 #map span{aspect-ratio:1;display:grid;place-items:center;background:var(--sand);color:#1d1406;font-weight:600;font-variant-numeric:tabular-nums;border-radius:3px}
-#map.tray{gap:14px 20px;max-width:360px;padding-right:9%}
-#map.tray .back{transform:translateX(calc(50% + 10px))}
+#map.tray{display:block;position:relative;max-width:380px;border:1px solid #5b6f8f;border-radius:4px}
+#map.tray span{position:absolute;font-size:.85rem}
+#map.tray+.front{max-width:380px}
 #map .by{background:#33445f;color:var(--text)}
 .order .front{text-align:center;max-width:calc(var(--files,6)*56px);margin:8px 0 0;color:var(--soft)}
 .cards{list-style:none;margin:22px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:32px 24px}
@@ -87,7 +88,7 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
       <label><input type="radio" name="theme" value="empire"><span>Marching into the Empire</span></label>
       <label><input type="radio" name="theme" value="woods"><span>Through the forest</span></label>
     </fieldset>
-    <label>Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option><option value="skirmish">10 skirmishers on a tray</option></select></label>
+    <label>Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option><option value="skirmish_10">10 skirmishers on a tray</option><option value="skirmish_spaced">10 skirmishers, wide tray</option><option value="skirmish_12">12 skirmishers, 3 rows of 4</option></select></label>
     <label>Filler <select id="filler"></select></label>
     <label>Bases <select id="sand"></select></label>
     <label class="view3d" hidden><input type="checkbox" id="people">Show 30 mm figures</label>
@@ -218,24 +219,27 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
     <p>In a unit of 40 there's room for a second filler of 4 models on the right. It needs its own STL so the ground lines up: <a download href="stl/filler_50x50_scarab_files_6-7.stl">scarab altar</a> for the desert, <a download href="stl/march_50x50_well_files_6-7.stl">village well</a> for the Empire.</p>
   </section>
   <section id="skirmish">
-    <h2>Skirmish tray</h2>
-    <p>A tray for 10 skirmishers, 5 wide and 2 deep. It holds bases 1 to 5 at the front and 7 to 11 behind them, the same ones you use in a ranked unit. The bases sit level with the tray and the ground carries on between them.</p>
+    <h2>Skirmish trays</h2>
+    <p>There are three trays. They hold the same bases you use in a ranked unit, the bases sit level with the tray, and the ground carries on between them. Each one comes in every ground.</p>
     <ul class="cards">
-      <li><img src="preview/tray_mixed.jpg" alt="Skirmish tray in mixed sand with ten figures on it" loading="lazy" width="900" height="600"><h3>With models</h3><p>206.5 x 68 mm, and 9 to 11 mm tall depending on the ground. The back row stands behind the gaps in the front row.</p></li>
-      <li><img src="preview/tray_empty.jpg" alt="Empty skirmish tray with ten square pockets" loading="lazy" width="900" height="600"><h3>Empty</h3><p>Each pocket has its base number in the floor and a hole for pushing the base out from below.</p></li>
-      <li><img src="preview/tray_track.jpg" alt="Skirmish tray on a dirt track with ten figures on it" loading="lazy" width="900" height="600"><h3>Any ground</h3><p>There's a tray for every set of bases. This one is the dirt track.</p></li>
+      <li><img src="preview/tray_mixed.jpg" alt="Skirmish tray in mixed sand with ten figures in two rows" loading="lazy" width="900" height="600"><h3>10 models</h3><p>5 wide and 2 deep, bases 1 to 5 and 7 to 11.<br>206.5 x 68 mm. The smallest one. Models in the back row see 65 to 82% of what's in front.</p></li>
+      <li><img src="preview/tray_spaced.jpg" alt="Wide skirmish tray on a country lane with ten figures in two rows" loading="lazy" width="900" height="600"><h3>10 models, wide</h3><p>The same 10 bases, further apart.<br>256 x 68 mm. Every model sees everything in front. It prints as two halves that slot together, so it fits a 220 mm bed.</p></li>
+      <li><img src="preview/tray_12.jpg" alt="Skirmish tray in a meadow with twelve figures in three rows" loading="lazy" width="900" height="600"><h3>12 models</h3><p>4 wide and 3 deep, bases 1 to 4, 7 to 10 and 13 to 16.<br>209 x 105 mm. The first two rows see everything in front, and the third sees 75 to 89%.</p></li>
     </ul>
     <div class="filters">
+      <label>Tray <select id="t-kind"><option value="10">10 models</option><option value="spaced">10 models, wide</option><option value="12">12 models</option></select></label>
       <label>Ground <select id="t-sand"><optgroup label="Desert"><option value="mixed">Mixed sand</option><option value="straight">Straight ripples</option><option value="crescent">Curved ripples</option><option value="wide">Wide waves</option><option value="smooth">Smooth sand</option><option value="paving">Temple paving</option><option value="mud">Dried mud</option><option value="rock">Bare rock</option><option value="ruins">Fallen temple</option><option value="bones">Old bones</option></optgroup><optgroup label="Empire"><option value="track">Dirt track</option><option value="lane">Country lane</option><option value="meadow">Meadow</option><option value="field">Ploughed field</option><option value="farmyard">Farmyard</option><option value="stream">Stream crossing</option><option value="flags">Old stone road</option><option value="street">Town street</option><option value="burnt">Burnt village</option></optgroup><optgroup label="Forest"><option value="forest">Forest floor</option><option value="path">Forest path</option></optgroup></select></label>
+
       <a class="btn" id="t-get" download href="stl/tray/skirmish_tray_mixed.stl">Download the tray</a>
       <button class="btn quiet" id="t-show" type="button" hidden>Show in 3D</button>
       <button class="btn quiet" id="t-plate" type="button" hidden>Download its 10 bases as one plate</button>
       <a class="btn quiet" download href="stl/tray/test_pocket_base_1.stl">Download a test pocket</a>
     </div>
-    <h3 style="margin-top:1.6rem">How it fits the rules</h3>
-    <p>Every skirmisher has to be within 1" of another model in the unit. On this tray the nearest neighbour is never more than 12 mm away, about half an inch. Skirmishers can see all the way round, but they still block each other's view, so the back row looks through the gaps. Each model shoots on its own line of sight, and the unit can charge if more than half of its models can see the target.</p>
-    <p>In the rules each model moves on its own, so if you turn the tray, check that no model has gone further than its move. Take the models off the tray when they charge or get charged, because they have to form up. If you lose models, take them from one end so the rest stay together. The rules are on the <a href="https://tow.whfb.app/unusual-formations/skirmish-formation">online rules index</a>.</p>
-    <p>Print the test pocket first and try base 1 in it. Print the tray flat with a brim, at 0.12 mm layers or with adaptive layers. It doesn't need supports. The bases are printed on edge and the tray is printed flat, so you may see a few more layer lines on the tray.</p>
+    <h3 style="margin-top:1.6rem">How they fit the rules</h3>
+    <p>Every skirmisher has to be <a href="https://tow.whfb.app/unusual-formations/1-apart-skirmishers">within 1" of another model in the unit</a>. On all three trays the nearest neighbour is about half an inch away. Skirmishers can see all the way round, but they <a href="https://tow.whfb.app/unusual-formations/skirmishers-and-shooting">block each other's view</a>, so each row looks through the gaps in the row in front. Every model on every tray can see straight ahead.</p>
+    <p>A model can see a target if you can draw <a href="https://tow.whfb.app/model-and-unit-facing/line-of-sight">one clear line to any part of it</a>. The percentages are how much of the 90 degrees in front each model can see that way, drawing from any point on the front or sides of its base and counting the other bases as blocked. If your group looks from the model's own eyes instead, the rows behind see less. Agree it before the game.</p>
+    <p>In the rules <a href="https://tow.whfb.app/unusual-formations/movement-and-manoeuvre-skirmishers">each model moves on its own</a>, so if you turn the tray, check that no model has gone further than its move. Take the models off the tray when they charge or get charged, because they have to form up. If you lose models, take them from one end so the rest stay together.</p>
+    <p>Print the test pocket first and try base 1 in it. Print the trays flat with a brim, at 0.12 mm layers or with adaptive layers. They don't need supports. Glue the two halves of the wide tray together. The bases are printed on edge and the trays are printed flat, so you may see a few more layer lines on the trays.</p>
   </section>
   <section data-theme="desert">
     <h2>All the bases</h2>

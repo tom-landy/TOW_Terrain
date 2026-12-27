@@ -166,16 +166,20 @@ with models go there.
 `march_50x50_well_files_6-7.stl` can go next to any of these in a unit of 40. For the desert set, `filler_50x50_scarab_files_6-7.stl` can go next to the coffins, the
 king or the jackal.
 
-## Skirmish tray
+## Skirmish trays
 
-`stl/tray/skirmish_tray_<ground>.stl` holds 10 skirmishers, 5 wide and 2 deep, on bases 1 to 5 and 7 to 11 of the same set. It is 206.5 x 68 mm.
+| Files in `stl/tray` | Holds | Size | Front 90 degrees seen, by row |
+|---|---|---|---|
+| `skirmish_tray_<ground>` | 5 x 2: bases 1-5, 7-11 | 206.5 x 68 mm | 100%, 65-82% |
+| `skirmish_tray_spaced_<ground>` | 5 x 2: bases 1-5, 7-11 | 256 x 68 mm, in two halves | 100%, 100% |
+| `skirmish_tray_12_<ground>` | 4 x 3: bases 1-4, 7-10, 13-16 | 209 x 105 mm | 100%, 100%, 75-89% |
 
-- Bases are 14 mm apart side by side and 12 mm apart front to back. The rule is 1" (25.4 mm).
-- The back row stands behind the gaps in the front row, because skirmishers block each other's line of sight.
+- The rule is within 1" (25.4 mm) of another model. The nearest neighbour is 12 mm away, 12.4 mm at most.
+- Sight is any clear line from the front or sides of a base, with the other bases blocking. `check_tray.py` works it out.
 - Each pocket has 0.2 mm clearance per side. Print `test_pocket_base_1.stl` first.
-- To change the spacing, edit `SPACE` and `ROW` in `make_tray.py`, then run `python3 make_tray.py && python3 check_tray.py`.
+- To change a layout, edit `TRAYS` in `make_tray.py`, then run `python3 make_tray.py && python3 check_tray.py`.
 
-Rules: https://tow.whfb.app/unusual-formations/skirmish-formation
+Rules: https://tow.whfb.app/unusual-formations/skirmish-formation and https://tow.whfb.app/model-and-unit-facing/line-of-sight
 
 ## Printing (0.4 mm nozzle, no supports)
 
