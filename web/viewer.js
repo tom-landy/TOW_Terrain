@@ -61,7 +61,10 @@ async function start() {
   const scene = new T.Scene();
   scene.add(new T.HemisphereLight(0xbcd0ea, 0x8a5c36, 1.6));
   const sun = new T.DirectionalLight(0xffdfae, 3.4);
-  sun.position.set(-110, 62, 78);
+  sun.position.set(-125, 22, 78);
+  const fill = new T.DirectionalLight(0xffe2c0, 0.9);
+  fill.position.set(-60, -160, 50);
+  scene.add(fill);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, far: 400 });
