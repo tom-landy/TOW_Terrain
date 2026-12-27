@@ -1,4 +1,4 @@
-"""Compact viewer data for the site: site/sand/ and site/fillers/."""
+"""Compact viewer data for the site: site/sand/, site/fillers/ and site/trays/."""
 import json, os, sys
 import numpy as np, trimesh, fast_simplification
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -7,6 +7,7 @@ from sand import BASE, FILES, RANKS, STYLES, sand_height, relief, turf
 from make_bases import GAP
 from make_filler import FILLERS, style_of
 from sculpt import Grid
+import make_tray as tray
 
 N = 84                                   # samples per side, 16-bit heights in 1/1000 mm
 s = np.linspace(GAP / 2, BASE - GAP / 2, N)
@@ -46,3 +47,18 @@ for name, (fn, files, ranks, file0, rank0, _h, _s, drift, *more) in FILLERS.item
     if g.free:
         info[name]["free"] = g.free             # squares inside the block left for models
 json.dump(info, open(os.path.join(R, "web/fillers.json"), "w"), indent=1)
+
+os.makedirs(os.path.join(R, "site/trays"), exist_ok=True)
+for style in STYLES:                     # same layout as a filler, but xyz in 1/300 mm because it is wider, and no stone
+    m = trimesh.load(os.path.join(R, f"tomb_kings/stl/tray/skirmish_tray_{style}.stl"))
+    v, f = fast_simplification.simplify(m.vertices.astype("f4"), m.faces, target_count=min(50000, len(m.faces) - 1))
+    x, y = v[:, 0].astype(float), v[:, 1].astype(float)
+    with open(os.path.join(R, f"site/trays/{style}.bin"), "wb") as o:
+        np.array([len(v), len(f)], "<u4").tofile(o)
+        f.astype("<u4").tofile(o)
+        np.round(np.clip(v, 0, None) * 300).astype("<u2").tofile(o)
+        np.zeros(len(v), "u1").tofile(o)
+        for value in (lambda a, b: relief(a, b, style)[1], lambda a, b: turf(a, b, style)):
+            np.round(np.clip(tray.blend(x, y, value), 0, 1) * 255).astype("u1").tofile(o)
+spots = [dict(r=r, f=f, x=x + BASE / 2 - tray.SX / 2, y=y + BASE / 2 - tray.SY / 2) for r, f, x, y in tray.SPOTS]
+json.dump(dict(width=tray.SX, depth=tray.SY, floor=tray.FLOOR, spots=spots), open(os.path.join(R, "web/tray.json"), "w"), indent=1)

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import FILLERS from './fillers.json';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import TRAY from './tray.json';
+import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const BASE = 25, FILES = 6, RANKS = 5, N = 84, GAP = 0.15;
@@ -143,8 +144,28 @@ function fillerGeometry(buf, info) {
   return g;
 }
 
+function trayGeometry(buf, ground) {
+  const [nv, nf] = new Uint32Array(buf, 0, 2), at = 8 + nf * 12;
+  const p = Float32Array.from(new Uint16Array(buf, at, nv * 3), v => v / 300);
+  const bare = new Uint8Array(buf, at + nv * 7, nv), grass = new Uint8Array(buf, at + nv * 8, nv);
+  const col = new Float32Array(nv * 3), c = new T.Color(), d = new T.Color();
+  for (let i = 0; i < nv; i++) groundAt(c, d, ground, bare[i], grass[i]).toArray(col, i * 3);
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(p, 3));
+  g.setAttribute('color', new T.BufferAttribute(col, 3));
+  g.setIndex(new T.BufferAttribute(new Uint32Array(buf, 8, nf * 3), 1));
+  g.translate(-TRAY.width / 2, -TRAY.depth / 2, 0);
+  return toCreasedNormals(g, 0.9);      // smooth sand, crisp pockets
+}
+
+const onTray = () => $('unit').value === 'skirmish';
+
 // What stands where for the chosen unit: bases still needed, and the fillers.
 function plan() {
+  if (onTray()) {
+    const cells = TRAY.spots.map(s => ({ ...s, n: number(s.r, s.f) }));
+    return { size: 'skirmish', files: 5, ranks: 2, fillers: [], cells, bases: cells };
+  }
   const size = $('unit').value, [files, ranks] = UNITS[size];
   const fillers = $('filler').value ? $('filler').value.split('+') : [];
   const cells = [];
@@ -185,21 +206,25 @@ async function makePlate(bases, sand = $('sand').value) {
 function drawMap(p) {
   const map = $('map');
   map.style.setProperty('--files', p.files);
+  map.className = onTray() ? 'tray' : '';
   map.replaceChildren(...[...p.cells].reverse().sort((a, b) => b.r - a.r || a.f - b.f).map(c => {
     const e = document.createElement('span');
     e.textContent = c.n;
+    if (onTray() && c.r === 2) e.className = 'back';
     if (c.by) { e.className = 'by'; e.title = NAMES[c.by]; }
     return e;
   }));
   const saved = p.cells.length - p.bases.length;
-  $('count').textContent = saved
+  $('count').textContent = onTray() ? 'Skirmish tray: 10 models. The back row stands behind the gaps in the front row.' : saved
     ? `Unit of ${p.size}: ${p.bases.length} models, and the ${p.fillers.length > 1 ? 'fillers count' : 'filler counts'} for ${saved}. The shaded numbers are the bases ${p.fillers.length > 1 ? 'they replace' : 'it replaces'}.`
     : `Unit of ${p.size}: ${p.bases.length} bases.`;
   $('plate').textContent = `Download these ${p.bases.length} bases as one plate`;
 }
 
 function setChoices() {
-  const size = +$('unit').value, keep = $('filler').options.length ? $('filler').value : null, t = THEMES[theme()];
+  $('filler').closest('label').hidden = onTray();
+  $('spread-name').textContent = onTray() ? 'Lift the bases out' : 'Spread out';
+  const size = +$('unit').value || 30, keep = $('filler').options.length ? $('filler').value : null, t = THEMES[theme()];
   const fits = t.fillers.filter(c => c[2] <= size);
   $('filler').replaceChildren(...fits.map(([v, name, , n]) => new Option(n ? `${name}, ${n} model${n > 1 ? 's' : ''}` : name, v)));
   $('filler').value = fits.some(c => c[0] === keep) ? keep : t.first.filter(v => fits.some(c => c[0] === v)).pop();
@@ -240,6 +265,8 @@ function setFilters(show) {
   apply();
 }
 
+const toStage = () => stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+
 function setup(onChange) {
   setTheme();
   const change = () => { drawMap(plan()); onChange(); };
@@ -251,12 +278,12 @@ function setup(onChange) {
   });
   setFilters(d => {
     document.querySelector(`input[name=theme][value=${d.from.split(' ')[0]}]`).checked = true;
-    if (+$('unit').value < +d.min) $('unit').value = d.min;
+    if (!(+$('unit').value >= +d.min)) $('unit').value = d.min;
     setTheme();
     $('filler').value = d.filler;
     matchGround();
     change();
-    stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    toStage();
   });
   $('unit').addEventListener('change', () => { setChoices(); change(); });
   $('filler').addEventListener('change', () => { matchGround(); change(); });
@@ -268,7 +295,7 @@ function setup(onChange) {
     try {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(await makePlate(p.bases));
-      a.download = `plate_${p.bases.length}_bases_${$('sand').value}_unit_of_${p.size}${p.fillers.length ? '_with_' + p.fillers.join('_') : ''}.stl`;
+      a.download = `plate_${p.bases.length}_bases_${$('sand').value}_${onTray() ? 'skirmish_tray' : 'unit_of_' + p.size}${p.fillers.length ? '_with_' + p.fillers.join('_') : ''}.stl`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       drawMap(plan());
@@ -280,6 +307,16 @@ function setup(onChange) {
   // the skirmish tray takes bases 1 to 5 and 7 to 11
   $('t-sand').addEventListener('change', () => { $('t-get').href = `stl/tray/skirmish_tray_${$('t-sand').value}.stl`; });
   $('t-sand').dispatchEvent(new Event('change'));
+  $('t-show').hidden = false;
+  $('t-show').addEventListener('click', () => {
+    const sand = $('t-sand').value, t = Object.keys(THEMES).find(k => THEMES[k].grounds.some(g => g[0] === sand));
+    document.querySelector(`input[name=theme][value=${t}]`).checked = true;
+    $('unit').value = 'skirmish';
+    setTheme();
+    $('sand').value = sand;
+    change();
+    toStage();
+  });
   $('t-plate').hidden = false;
   $('t-plate').addEventListener('click', async () => {
     const b = $('t-plate'), sand = $('t-sand').value;
@@ -327,9 +364,10 @@ async function start(on) {
   r.domElement.style.touchAction = 'pan-y';
 
   const mat = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
-  const shapes = {}, carved = {};
+  const shapes = {}, carved = {}, trays = {};
   const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), bare: new Uint8Array(b, N * N * 60, N * N * 30), grass: new Uint8Array(b, N * N * 90), ground: BARE[s], g: {} }));
   const baseShape = (s, n) => s.g[n] ||= baseGeometry(...[s.h, s.bare, s.grass].map(a => a.subarray((n - 1) * N * N, n * N * N)), s.ground);
+  const trayShape = (s, ground) => trays[s] ||= get(`trays/${s}.bin`).then(b => trayGeometry(b, ground));
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   // Plain 30 mm people, one to a base, for judging scale.
@@ -342,7 +380,7 @@ async function start(on) {
     for (const m of people) scene.remove(m);
     people = $('people').checked ? parts.filter(m => m.userData.stand).map(m => {
       const f = new T.Mesh(person, grey);
-      f.position.set(m.position.x, m.position.y, m.userData.stand);
+      f.position.set(m.position.x, m.position.y, m.position.z + m.userData.stand);
       f.castShadow = f.receiveShadow = true;
       scene.add(f);
       return f;
@@ -352,8 +390,8 @@ async function start(on) {
   let parts = [], picked = null, turn = 0, aimed = false;
   const draw = () => r.render(scene, cam);
   const place = () => {
-    const s = 1 + $('spread').value / 100;
-    for (const m of parts) m.position.set(m.userData.home[0] * s, m.userData.home[1] * s, 0);
+    const s = onTray() ? 1 : 1 + $('spread').value / 100;
+    for (const m of parts) m.position.set(m.userData.home[0] * s, m.userData.home[1] * s, onTray() && m.userData.stand ? TRAY.floor + $('spread').value * 0.5 : 0);
     populate();
     size();
   };
@@ -367,13 +405,13 @@ async function start(on) {
     draw();
   };
   const size = () => {
-    const w = stage.clientWidth, h = stage.clientHeight, wide = UNITS[$('unit').value][0];
+    const w = stage.clientWidth, h = stage.clientHeight, wide = onTray() ? 6.5 : UNITS[$('unit').value][0];
     r.setSize(w, h);
     cam.aspect = w / h;
-    const tall = theme() === 'woods';       // leave room for the treetops
+    const tall = theme() === 'woods' && !onTray();       // leave room for the treetops
     const dir = cam.position.clone().sub(ctl.target);
     ctl.target.z = tall ? 32 : 12;
-    const d = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(1, 1.5 / cam.aspect) * (1 + $('spread').value / 125);
+    const d = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(1, 1.5 / cam.aspect) * (1 + $('spread').value / (onTray() ? 300 : 125));
     if (!aimed) dir.set(-0.42, -1, 0.62);
     aimed = true;
     cam.position.copy(ctl.target).add(dir.setLength(d));
@@ -386,9 +424,14 @@ async function start(on) {
     const at = (f, k) => [(f - 1 + k[0] / 2 - p.files / 2) * BASE, (k[2] - 1 + k[1] / 2 - p.ranks / 2) * BASE];
     const next = p.bases.map(c => {
       const m = new T.Mesh(baseShape(sand, c.n), mat());
-      m.userData = { name: `base ${c.n}`, url: stlOf(c.n, $('sand').value), home: at(c.f, [1, 1, c.r]), stand: sand.h[(c.n - 1) * N * N + N * N / 2 + N / 2] / 1000 };
+      m.userData = { name: `base ${c.n}`, url: stlOf(c.n, $('sand').value), home: onTray() ? [c.x, c.y] : at(c.f, [1, 1, c.r]), stand: sand.h[(c.n - 1) * N * N + N * N / 2 + N / 2] / 1000 };
       return m;
     });
+    if (onTray()) {
+      const style = $('sand').value, m = new T.Mesh(await trayShape(style, sand.ground), mat());
+      m.userData = { name: 'the tray', url: `stl/tray/skirmish_tray_${style}.stl`, home: [0, 0] };
+      next.push(m);
+    }
     for (const n of p.fillers) {
       const i = FILLERS[n], m = new T.Mesh(await fillerShape(n), mat());
       m.userData = { name: NAMES[n], url: 'stl/' + i.stl, home: at(i.file, [i.files, i.ranks, i.rank]) };
@@ -400,7 +443,7 @@ async function start(on) {
     parts = next;
     for (const m of parts) { m.castShadow = m.receiveShadow = true; scene.add(m); }
     place();
-    document.documentElement.dataset.viewer = $('unit').value + $('filler').value + $('sand').value;
+    document.documentElement.dataset.viewer = $('unit').value + (onTray() ? '' : $('filler').value) + $('sand').value;
   };
 
   const ray = new T.Raycaster();

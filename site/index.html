@@ -43,6 +43,8 @@ button.btn{font:inherit;font-weight:600;border:0;cursor:pointer}
 .order p,section>p{margin:0 0 14px;max-width:62ch;color:#d4dbe7}
 #map{display:grid;grid-template-columns:repeat(var(--files,6),1fr);gap:3px;max-width:calc(var(--files,6)*56px)}
 #map span{aspect-ratio:1;display:grid;place-items:center;background:var(--sand);color:#1d1406;font-weight:600;font-variant-numeric:tabular-nums;border-radius:3px}
+#map.tray{gap:14px 20px;max-width:360px;padding-right:9%}
+#map.tray .back{transform:translateX(calc(50% + 10px))}
 #map .by{background:#33445f;color:var(--text)}
 .order .front{text-align:center;max-width:calc(var(--files,6)*56px);margin:8px 0 0;color:var(--soft)}
 .cards{list-style:none;margin:22px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:32px 24px}
@@ -85,11 +87,11 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
       <label><input type="radio" name="theme" value="empire"><span>Marching into the Empire</span></label>
       <label><input type="radio" name="theme" value="woods"><span>Through the forest</span></label>
     </fieldset>
-    <label>Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option></select></label>
+    <label>Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option><option value="skirmish">10 skirmishers on a tray</option></select></label>
     <label>Filler <select id="filler"></select></label>
     <label>Bases <select id="sand"></select></label>
     <label class="view3d" hidden><input type="checkbox" id="people">Show 30 mm figures</label>
-    <label class="view3d" hidden>Spread out <input type="range" id="spread" min="0" max="60" value="0"></label>
+    <label class="view3d" hidden><span id="spread-name">Spread out</span> <input type="range" id="spread" min="0" max="60" value="0"></label>
     <div id="pick" class="view3d" aria-live="polite" hidden><span id="hint">Drag to rotate. Click a piece for its STL.</span><a id="get" download hidden></a></div>
   </div>
 </div>
@@ -217,6 +219,7 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
     <div class="filters">
       <label>Ground <select id="t-sand"><optgroup label="Desert"><option value="mixed">Mixed sand</option><option value="straight">Straight ripples</option><option value="crescent">Curved ripples</option><option value="wide">Wide waves</option><option value="smooth">Smooth sand</option><option value="paving">Temple paving</option><option value="mud">Dried mud</option><option value="rock">Bare rock</option></optgroup><optgroup label="Empire"><option value="track">Dirt track</option><option value="field">Ploughed field</option><option value="street">Town street</option></optgroup><optgroup label="Forest"><option value="forest">Forest floor</option><option value="path">Forest path</option></optgroup></select></label>
       <a class="btn" id="t-get" download href="stl/tray/skirmish_tray_mixed.stl">Download the tray</a>
+      <button class="btn quiet" id="t-show" type="button" hidden>Show in 3D</button>
       <button class="btn quiet" id="t-plate" type="button" hidden>Download its 10 bases as one plate</button>
       <a class="btn quiet" download href="stl/tray/test_pocket_base_1.stl">Download a test pocket</a>
     </div>

@@ -24,17 +24,22 @@ SY = 2 * BASE + ROW + 2 * RIM
 SPOTS = [(r, f, RIM + (f - 1) * PITCH + (r - 1) * SHIFT, RIM + (r - 1) * (BASE + ROW)) for r in (1, 2) for f in range(1, 6)]
 
 
-def ground(X, Y, style):
-    """Height above the floor. Next to a base it matches that base, and in between it blends."""
+def blend(X, Y, value):
+    """value(x, y) on the unit's ground. Next to a base it matches that base, and in between it blends."""
     top, total = 0.0, 0.0
     for r, f, x0, y0 in SPOTS:
         u, v = X - x0, Y - y0
         d = np.hypot(np.maximum(np.abs(u - BASE / 2) - BASE / 2, 0), np.maximum(np.abs(v - BASE / 2) - BASE / 2, 0))
         w = 1 / (d + .02) ** 3
         gx, gy = u + (f - 1) * BASE, v + (r - 1) * BASE
-        top = top + w * (dune(gx, gy) + relief(gx, gy, style)[0])
+        top = top + w * value(gx, gy)
         total = total + w
     return top / total
+
+
+def ground(X, Y, style):
+    """Height above the floor."""
+    return blend(X, Y, lambda x, y: dune(x, y) + relief(x, y, style)[0])
 
 
 def pocket(r, f, x0, y0):
