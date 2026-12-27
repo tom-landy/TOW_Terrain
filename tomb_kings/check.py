@@ -3,7 +3,7 @@ import glob, os
 import numpy as np, trimesh
 from sand import *
 from make_bases import OUT, GAP
-from make_filler import FILLERS
+from make_filler import FILLERS, style_of
 
 def overhang(m, lim=50):
     """Area leaning more than lim degrees past vertical, bed face excluded."""
@@ -29,6 +29,7 @@ for style in STYLES:
     gap = []
     for (r, f), (w, *_) in tiles.items():      # wraps, so also proves files 7 and 8 fit
         gap.append(np.abs(edge(w, 0, 1) - edge(tiles[r, f % FILES + 1][0], 0, 0)).max())
+        if style in EMPIRE and r == RANKS: continue      # road at the front, sand at the back
         gap.append(np.abs(edge(w, 1, 1) - edge(tiles[r % RANKS + 1, f][0], 1, 0)).max())
     e = np.array([t[2] for t in tiles.values()])
     g = np.linspace(0, 150, 1501); swap = 0          # step if a base from this set sits in the mixed set
@@ -36,14 +37,15 @@ for style in STYLES:
     for q in range(RANKS): swap = max(swap, np.abs(sand_height(g[:1500], q * 25 + .1, style) - sand_height(g[:1500], q * 25 + .1)).max())
     print("%-9s %d bases, faulty %s, width %.2f-%.2f, thickest %.1f, overhang %.1f%%, worst seam %.3f, step against mixed %.2f mm" % (
         style, len(tiles), bad, e[:, 1:].min(), e[:, 1:].max(), e[:, 0].max(), 100 * max(t[1] for t in tiles.values()), max(gap), swap))
-tilt = []
-for r in range(RANKS):
-    for f in range(FILES):
-        g = np.linspace(-6, 6, 25); X, Y = np.meshgrid(g, g); k = np.hypot(X, Y) < 6
-        z = sand_height(X + (f + .5) * BASE, Y + (r + .5) * BASE)
-        c = np.linalg.lstsq(np.c_[X[k], Y[k], np.ones(k.sum())], z[k], rcond=None)[0]
-        tilt.append(np.degrees(np.arctan(np.hypot(*c[:2]))))
-print("standing spot tilt: median %.1f, worst %.1f deg" % (np.median(tilt), max(tilt)))
+for style in ("mixed",) + EMPIRE:
+  tilt = []
+  for r in range(RANKS):
+      for f in range(FILES):
+          g = np.linspace(-6, 6, 25); X, Y = np.meshgrid(g, g); k = np.hypot(X, Y) < 6
+          z = sand_height(X + (f + .5) * BASE, Y + (r + .5) * BASE, style)
+          c = np.linalg.lstsq(np.c_[X[k], Y[k], np.ones(k.sum())], z[k], rcond=None)[0]
+          tilt.append(np.degrees(np.arctan(np.hypot(*c[:2]))))
+  print("standing spot tilt, %s: median %.1f, worst %.1f deg" % (style, np.median(tilt), max(tilt)))
 for name, (fn, files, ranks, f0, r0, *_) in FILLERS.items():
     fl = trimesh.load(f"{OUT}/{fn}.stl")
     o, a = overhang(fl, 55)
@@ -53,7 +55,7 @@ for name, (fn, files, ranks, f0, r0, *_) in FILLERS.items():
         k = (np.abs(v[:, 1 - ax]) < .03) & (v[:, 2] > 1.5)
         q = v[k]; q = q[np.argsort(q[:, ax])]
         t = np.linspace(1, n * BASE - 1, 300)
-        want = sand_height(t + org, np.full(300, other + GAP / 2)) if ax == 0 else sand_height(np.full(300, other + GAP / 2), t + org)
+        want = sand_height(t + org, np.full(300, other + GAP / 2), style_of(name)) if ax == 0 else sand_height(np.full(300, other + GAP / 2), t + org, style_of(name))
         worst = max(worst, np.abs(np.interp(t, q[:, ax] + GAP / 2, q[:, 2]) - want).max())
     ok = fl.is_watertight and fl.body_count == 1
     print("%-13s %-22s solid %s  %.0f cm3  overhang %.1f%%  rim error %.3f mm" % (name, fl.extents.round(1), ok, fl.volume / 1000, 100 * o / a, worst))

@@ -2,8 +2,8 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tomb Kings desert bases and unit fillers</title>
-<meta name="description" content="Free STLs for Tomb Kings units of 20, 30 and 40: 25 mm sand dune bases and eight unit fillers. Made for FDM printers.">
+<title>Tomb Kings bases and unit fillers</title>
+<meta name="description" content="Free STLs for Tomb Kings units of 20, 30 and 40: 25 mm bases and unit fillers for the desert and for an army marching through the Empire. Made for FDM printers.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231b2a41'/><path d='M0 12q4-6 8-2t8-3v9H0z' fill='%23d9ae6c'/></svg>">
 <style>
 :root{--night:#17243a;--deep:#101a2b;--line:#33445f;--text:#eef1f6;--soft:#b3bfd1;--sand:#e6bd7c}
@@ -48,23 +48,43 @@ button.btn{font:inherit;font-weight:600;border:0;cursor:pointer}
 .cards{list-style:none;margin:22px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:32px 24px}
 .cards li{display:flex;flex-direction:column;align-items:flex-start}
 .cards img{width:100%;height:auto;border-radius:6px;margin-bottom:14px}
+.theme{border:0;margin:0;padding:0;display:flex;align-items:center;gap:0;min-width:0}
+.theme legend{float:left;padding:0;margin-right:10px}
+.theme input{position:absolute;opacity:0}
+.theme label{min-height:0}
+.theme span{padding:8px 14px;border:1px solid #5b6f8f;background:var(--deep);cursor:pointer}
+.theme label:first-of-type span{border-radius:6px 0 0 6px}
+.theme label:last-of-type span{border-radius:0 6px 6px 0;border-left:0}
+.theme :checked+span{background:var(--sand);color:#1d1406;border-color:var(--sand);font-weight:600}
+.theme :focus-visible+span{outline:2px solid var(--sand);outline-offset:3px}
+input[type=checkbox]{width:20px;height:20px;margin:0}
+.filters{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding:12px 0;border-block:1px solid var(--line)}
+#found{color:var(--soft);margin-left:auto}
+.acts{display:flex;flex-wrap:wrap;gap:10px}
+.btn.quiet{background:none;color:var(--text);border:1px solid #5b6f8f;padding:10px 16px}
+.btn.quiet:hover{background:var(--night)}
 .sands li{font-size:.95rem}
 .cards p{margin:0 0 14px;color:var(--soft);flex:1}
 h3{margin:0 0 6px;font-size:1.1rem}
 footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
-@media(max-width:560px){#pick{margin-left:0;width:100%}.files li{grid-template-columns:1fr}.btn{text-align:center;margin-top:8px}#stage{height:44vh}}
+@media(max-width:560px){#pick{margin-left:0;width:100%}.files li{grid-template-columns:1fr}.files .btn{text-align:center;margin-top:8px}.theme{flex-wrap:wrap}.theme legend{float:none;width:100%;margin-bottom:6px}.theme span{padding:8px 11px}#found{margin-left:0;width:100%}#stage{height:44vh}}
 </style>
 <header>
   <div class="wrap">
-    <h1>Tomb Kings desert bases and unit fillers</h1>
-    <div id="stage"><img src="preview/bases_with_filler.jpg" alt="All the bases together, with a half-buried skull statue and a leaning obelisk in the middle"></div>
+    <h1>Tomb Kings bases and unit fillers</h1>
+    <div id="stage"><img src="preview/bases_with_filler.jpg" alt="A unit of 30 desert bases with the coffins filler in the middle"></div>
   </div>
 </header>
 <div class="bar" id="planner" hidden>
   <div class="wrap">
+    <fieldset class="theme"><legend>Setting</legend>
+      <label><input type="radio" name="theme" value="desert" checked><span>Desert</span></label>
+      <label><input type="radio" name="theme" value="empire"><span>Marching into the Empire</span></label>
+    </fieldset>
     <label>Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option></select></label>
     <label>Filler <select id="filler"></select></label>
-    <label>Sand <select id="sand"><option value="mixed">Mixed</option><option value="straight">Straight ripples</option><option value="crescent">Curved ripples</option><option value="wide">Wide waves</option><option value="smooth">Smooth</option></select></label>
+    <label>Bases <select id="sand"></select></label>
+    <label class="view3d" hidden><input type="checkbox" id="people">Show 30 mm figures</label>
     <label class="view3d" hidden>Spread out <input type="range" id="spread" min="0" max="60" value="0"></label>
     <div id="pick" class="view3d" aria-live="polite" hidden><span id="hint">Drag to rotate. Click a piece for its STL.</span><a id="get" download hidden></a></div>
   </div>
@@ -79,8 +99,8 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
     </div>
     <div><div id="map"></div><p class="front">Front</p></div>
   </section>
-  <section>
-    <h2>Sand</h2>
+  <section data-theme="desert">
+    <h2>Desert bases</h2>
     <p>There are five sets of bases. The dunes are the same in all of them and only the ripples change, so you can swap a base for the same number from another set. The ripples won't join up exactly where two sets meet, but the step is under 1 mm.</p>
     <ul class="cards sands">
       <li><img src="preview/sand_mixed.jpg" alt="Mixed sand seen from above" loading="lazy" width="900" height="750"><h3>Mixed</h3><p>A bit of each across the unit. The fillers match this one.</p></li>
@@ -90,22 +110,44 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
       <li><img src="preview/sand_smooth.jpg" alt="Smooth sand seen from above" loading="lazy" width="900" height="750"><h3>Smooth</h3><p>Soft swells with a few faint ripples.</p></li>
     </ul>
   </section>
-  <section>
-    <h2>Unit fillers</h2>
-    <p>Each filler has the numbers of the bases it replaces on the bottom, so it goes in the same place every time. They all start at the third rank, so the front two ranks are always models.</p>
-    <ul class="cards">
-      <li><img src="preview/coffins.jpg" alt="Coffins unit filler" loading="lazy" width="900" height="720"><h3>Coffins</h3><p>75 x 50 mm, 40 mm tall. 6 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_75x50_coffins.stl">Download STL</a></li>
-      <li><img src="preview/grave.jpg" alt="Grave stone unit filler" loading="lazy" width="900" height="720"><h3>Grave stone</h3><p>50 x 50 mm, 42 mm tall. 4 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_50x50_grave.stl">Download STL</a></li>
-      <li><img src="preview/scarab.jpg" alt="Scarab altar unit filler" loading="lazy" width="900" height="720"><h3>Scarab altar</h3><p>50 x 50 mm, 37 mm tall. 4 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_50x50_scarab.stl">Download STL</a></li>
-      <li><img src="preview/king.jpg" alt="Fallen king unit filler" loading="lazy" width="900" height="720"><h3>Fallen king</h3><p>75 x 50 mm, 55 mm tall. 6 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_75x50_fallen_king.stl">Download STL</a></li>
-      <li><img src="preview/jackal.jpg" alt="Jackal statue unit filler" loading="lazy" width="900" height="720"><h3>Jackal statue</h3><p>50 x 50 mm, 53 mm tall. 4 models. Fits units of 20, 30 and 40.</p><a class="btn" download href="stl/filler_50x50_jackal.stl">Download STL</a></li>
-      <li><img src="preview/beast.jpg" alt="Beast skeleton unit filler" loading="lazy" width="900" height="720"><h3>Beast skeleton</h3><p>100 x 50 mm, 47 mm tall. 8 models. Fits units of 30 and 40.</p><a class="btn" download href="stl/filler_100x50_beast.stl">Download STL</a></li>
-      <li><img src="preview/columns.jpg" alt="Broken columns unit filler" loading="lazy" width="900" height="720"><h3>Broken columns</h3><p>100 x 50 mm, 55 mm tall. 8 models. Fits units of 30 and 40.</p><a class="btn" download href="stl/filler_100x50_columns.stl">Download STL</a></li>
-      <li><img src="preview/throne.jpg" alt="Throne room unit filler" loading="lazy" width="900" height="720"><h3>Throne room</h3><p>100 x 75 mm, 56 mm tall. 12 models. Fits units of 40.</p><a class="btn" download href="stl/filler_100x75_throne_room.stl">Download STL</a></li>
+  <section data-theme="empire" hidden>
+    <h2>Empire bases</h2>
+    <p>The dead bring the desert with them. The front two ranks stand on Empire ground, the sand starts to cover it around the third rank, and by the back rank it's nearly all desert. In a unit of 20 the back rank is left out, so you see less sand.</p>
+    <ul class="cards sands">
+      <li><img src="preview/ground_road.jpg" alt="Cobbled road seen from above, with sand covering the back half" loading="lazy" width="900" height="750"><h3>Cobbled road</h3><p>Worn cobbles about 3.5 mm across, with cart ruts. The Empire fillers match this one.</p></li>
+      <li><img src="preview/ground_field.jpg" alt="Ploughed field seen from above, with sand covering the back half" loading="lazy" width="900" height="750"><h3>Ploughed field</h3><p>Furrows running towards the enemy, with the sand filling the low parts first.</p></li>
     </ul>
-    <p>In a unit of 40 you can also put a scarab next to the coffins, the king or the jackal. It goes further to the right, so it needs <a download href="stl/filler_50x50_scarab_files_6-7.stl">its own STL</a>.</p>
+    <p>The numbers and the dunes underneath are the same as the desert bases, so you can use desert bases for the back ranks. The step where they meet is up to 1.7 mm at the front and 0.2 mm at the back rank.</p>
   </section>
   <section>
+    <h2>Unit fillers</h2>
+    <p>Each filler has the numbers of the bases it replaces on the bottom, so it goes in the same place every time. They all start at the third rank, so the front two ranks are always models. Everything is sized for 28 to 32 mm figures. The grey figure in the pictures is 30 mm and stands on the base next to the filler.</p>
+    <div class="filters" id="filters" hidden>
+      <label>Setting <select id="f-from"><option value="">All</option><option value="desert">Desert</option><option value="empire">Empire, all</option><option value="brought">Empire, brought with them</option><option value="found">Empire, found on the way</option></select></label>
+      <label>Unit size <select id="f-unit"><option value="">Any</option><option>20</option><option>30</option><option>40</option></select></label>
+      <label>Takes the place of <select id="f-size"><option value="">Any number</option><option value="4">4 models</option><option value="6">6 models</option><option value="8">8 models</option><option value="12">12 models</option></select></label>
+      <button class="btn quiet" id="clear" type="button" hidden>Clear filters</button>
+      <span id="found" role="status"></span>
+    </div>
+    <ul class="cards" id="cards">
+      <li data-from="desert" data-min="20" data-models="6" data-filler="coffins"><img src="preview/coffins.jpg" alt="Coffins unit filler" loading="lazy" width="900" height="720"><h3>Coffins</h3><p>Three standing, and one lying open and empty.<br>75 x 50 mm, 45 mm tall. 6 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/filler_75x50_coffins.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="desert" data-min="20" data-models="4" data-filler="grave"><img src="preview/grave.jpg" alt="Grave stone unit filler" loading="lazy" width="900" height="720"><h3>Grave stone</h3><p>With an offering table and jars.<br>50 x 50 mm, 46 mm tall. 4 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/filler_50x50_grave.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="desert" data-min="20" data-models="4" data-filler="scarab"><img src="preview/scarab.jpg" alt="Scarab altar unit filler" loading="lazy" width="900" height="720"><h3>Scarab altar</h3><p>A stone scarab on a carved altar.<br>50 x 50 mm, 44 mm tall. 4 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/filler_50x50_scarab.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="desert" data-min="20" data-models="4" data-filler="jackal"><img src="preview/jackal.jpg" alt="Jackal statue unit filler" loading="lazy" width="900" height="720"><h3>Jackal statue</h3><p>Lying on a carved plinth.<br>50 x 50 mm, 53 mm tall. 4 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/filler_50x50_jackal.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="desert" data-min="20" data-models="6" data-filler="king"><img src="preview/king.jpg" alt="Fallen king unit filler" loading="lazy" width="900" height="720"><h3>Fallen king</h3><p>The head of a huge statue, and a leaning obelisk.<br>75 x 50 mm, 55 mm tall. 6 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/filler_75x50_fallen_king.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="desert" data-min="30" data-models="8" data-filler="beast"><img src="preview/beast.jpg" alt="Beast skeleton unit filler" loading="lazy" width="900" height="720"><h3>Beast skeleton</h3><p>Ribs and a horned skull.<br>100 x 50 mm, 47 mm tall. 8 models. Fits units of 30 and 40.</p><div class="acts"><a class="btn" download href="stl/filler_100x50_beast.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="desert" data-min="30" data-models="8" data-filler="columns"><img src="preview/columns.jpg" alt="Broken columns unit filler" loading="lazy" width="900" height="720"><h3>Broken columns</h3><p>What's left of a temple.<br>100 x 50 mm, 71 mm tall. 8 models. Fits units of 30 and 40.</p><div class="acts"><a class="btn" download href="stl/filler_100x50_columns.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="desert" data-min="40" data-models="12" data-filler="throne"><img src="preview/throne.jpg" alt="Throne room unit filler" loading="lazy" width="900" height="720"><h3>Throne room</h3><p>A dead king on his throne, with the walls gone.<br>100 x 75 mm, 49 mm tall. 12 models. Fits units of 40.</p><div class="acts"><a class="btn" download href="stl/filler_100x75_throne_room.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="empire brought" data-min="20" data-models="6" data-filler="kings_coffin"><img src="preview/kings_coffin.jpg" alt="King's coffin unit filler" loading="lazy" width="900" height="720"><h3>King's coffin</h3><p>The king travels standing up, tied to a sledge between two sun standards.<br>75 x 50 mm, 58 mm tall. 6 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/march_75x50_kings_coffin.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="empire brought" data-min="20" data-models="6" data-filler="cart"><img src="preview/cart.jpg" alt="Treasure cart unit filler" loading="lazy" width="900" height="720"><h3>Treasure cart</h3><p>Jars and chests from the tomb, stuck in the road.<br>75 x 50 mm, 46 mm tall. 6 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/march_75x50_treasure_cart.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="empire brought" data-min="30" data-models="6" data-filler="hauled"><img src="preview/hauled.jpg" alt="Jackal on a sledge unit filler" loading="lazy" width="900" height="720"><h3>Jackal on a sledge</h3><p>The statue, roped down and pulled over log rollers.<br>50 x 75 mm, 55 mm tall. 6 models. Fits units of 30 and 40.</p><div class="acts"><a class="btn" download href="stl/march_50x75_hauled_jackal.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="empire found" data-min="20" data-models="4" data-filler="crossroads"><img src="preview/crossroads.jpg" alt="Crossroads unit filler" loading="lazy" width="900" height="720"><h3>Crossroads</h3><p>A crooked signpost and a roadside shrine.<br>50 x 50 mm, 56 mm tall. 4 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/march_50x50_crossroads.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="empire found" data-min="20" data-models="4" data-filler="well"><img src="preview/well.jpg" alt="Village well unit filler" loading="lazy" width="900" height="720"><h3>Village well</h3><p>The water has turned to sand.<br>50 x 50 mm, 45 mm tall. 4 models. Fits units of 20, 30 and 40.</p><div class="acts"><a class="btn" download href="stl/march_50x50_well.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+      <li data-from="empire found" data-min="30" data-models="8" data-filler="cottage"><img src="preview/cottage.jpg" alt="Ruined cottage unit filler" loading="lazy" width="900" height="720"><h3>Ruined cottage</h3><p>Timber walls, a stone chimney and sand in the doorway.<br>100 x 50 mm, 63 mm tall. 8 models. Fits units of 30 and 40.</p><div class="acts"><a class="btn" download href="stl/march_100x50_cottage.stl">Download STL</a><button class="btn quiet" type="button" hidden>Show in 3D</button></div></li>
+    </ul>
+    <p>In a unit of 40 there's room for a second filler of 4 models on the right. It needs its own STL so the ground lines up: <a download href="stl/filler_50x50_scarab_files_6-7.stl">scarab altar</a> for the desert, <a download href="stl/march_50x50_well_files_6-7.stl">village well</a> for the Empire.</p>
+  </section>
+  <section data-theme="desert">
     <h2>All the bases</h2>
     <p>These plates use the mixed sand. For one of the others, pick it at the top and use the plate button under Which base goes where.</p>
     <ul class="files">
@@ -118,7 +160,7 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
     <h2>Printing</h2>
     <div class="two">
       <div><h3>Bases</h3><p>Print them on edge, the way they load. Use 0.16 mm layers and a 4 mm brim. They don't need supports. If you print them flat you will see layer lines all over the sand.</p></div>
-      <div><h3>Fillers</h3><p>Print them upright at 0.12 mm layers, or use adaptive layers. They don't need supports. The beam on the broken columns is a 10 mm bridge. The ribs on the beast are thin, so print that one slowly.</p></div>
+      <div><h3>Fillers</h3><p>Print them upright at 0.12 mm layers, or use adaptive layers. They don't need supports. The beam on the broken columns is a 10 mm bridge. The ribs on the beast and the poles beside the king's coffin are thin, so print those slowly.</p></div>
       <div><h3>Test the fit</h3><p>The bases are 24.85 mm wide so they aren't too tight side by side. Printers vary, so print two that sit next to each other before you do the whole plate.</p></div>
       <div><h3>Magnets</h3><p>The hole in the bottom is for a 5 x 2 mm magnet.</p></div>
     </div>

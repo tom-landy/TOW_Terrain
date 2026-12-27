@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from skimage.measure import marching_cubes
-from sand import BASE, sand_height, dune, ripple
+from sand import BASE, DESERT, sand_height, dune, relief
 from make_bases import man, tri, box, underside, number, GAP
 
 VOX = float(os.environ.get("VOX", 0.25))
@@ -16,8 +16,8 @@ VOX = float(os.environ.get("VOX", 0.25))
 class Grid:
     """Sample points for one filler, in mm from its front left corner."""
 
-    def __init__(self, files, ranks, file0, rank0, height, drift):
-        self.files, self.ranks = files, ranks
+    def __init__(self, files, ranks, file0, rank0, height, drift, style="mixed"):
+        self.files, self.ranks, self.style = files, ranks, style
         self.file0, self.rank0 = file0, rank0
         self.ox, self.oy = (file0 - 1) * BASE, (rank0 - 1) * BASE
         self.sx, self.sy, self.drift = files * BASE, ranks * BASE, drift
@@ -46,7 +46,7 @@ class Grid:
         p = self.part(lo, hi) if lo is not None else self
         np.minimum(p.vol, fn(p).astype(np.float32), out=p.vol)
 
-    def surface(self, x, y):
+    def surface(self, x, y, bare=False):
         """Sand level: the dune field, plus drifts piled against the stonework."""
         edge = np.minimum(np.minimum(x, self.sx - x), np.minimum(y, self.sy - y))
         t = np.clip(edge / 9.0, 0, 1)
@@ -57,8 +57,10 @@ class Grid:
         xx = np.clip(x, GAP / 2, self.sx - GAP / 2) + self.ox
         yy = np.clip(y, GAP / 2, self.sy - GAP / 2) + self.oy
         # at the rim this is exactly the surface of the neighbouring bases
-        free = dune(xx, yy) + drift + ripple(xx, yy + drift * .8) * 1.1
-        return sand_height(xx, yy) * (1 - t) + free * t
+        r, ground = relief(xx, yy, self.style, drift * t)
+        if bare:
+            return ground
+        return sand_height(xx, yy, self.style) * (1 - t) + (dune(xx, yy) + r) * t
 
     def on_sand(self, x, y, up=0):
         """A point `up` mm above the local sand, so stonework follows dune changes."""

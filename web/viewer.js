@@ -1,22 +1,42 @@
 import * as T from 'three';
 import FILLERS from './fillers.json';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 const BASE = 25, FILES = 6, RANKS = 5, N = 84, GAP = 0.15;
 const SAND = new T.Color(0xcfa873), STONE = new T.Color(0xd9d0bd);
+const BARE = { road: new T.Color(0x85837d), field: new T.Color(0x6b4a31) };
 const $ = id => document.getElementById(id);
 const stage = $('stage');
 const number = (r, f) => (r - 1) * FILES + (f - 1) % FILES + 1;    // files 7 and 8 repeat 1 and 2
 const UNITS = { 20: [5, 4], 30: [6, 5], 40: [8, 5] };
 const NAMES = { king: 'Fallen king', scarab: 'Scarab altar', scarab_right: 'Scarab altar (files 6 and 7)', grave: 'Grave stone',
-  jackal: 'Jackal statue', coffins: 'Coffins', columns: 'Broken columns', beast: 'Beast skeleton', throne: 'Throne room' };
-const CHOICES = [
-  ['', 'No filler', 20], ['grave', 'Grave stone, 4 models', 20], ['scarab', 'Scarab altar, 4 models', 20],
-  ['coffins', 'Coffins, 6 models', 20], ['king', 'Fallen king, 6 models', 20], ['jackal', 'Jackal statue, 4 models', 20],
-  ['beast', 'Beast skeleton, 8 models', 30], ['columns', 'Broken columns, 8 models', 30],
-  ['coffins+scarab_right', 'Coffins and scarab, 10 models', 40], ['king+scarab_right', 'Fallen king and scarab, 10 models', 40],
-  ['jackal+scarab_right', 'Jackal and scarab, 8 models', 40], ['throne', 'Throne room, 12 models', 40],
-];
+  jackal: 'Jackal statue', coffins: 'Coffins', columns: 'Broken columns', beast: 'Beast skeleton', throne: 'Throne room',
+  hauled: 'Jackal on a sledge', kings_coffin: "King's coffin", cart: 'Treasure cart', crossroads: 'Crossroads', well: 'Village well',
+  well_right: 'Village well (files 6 and 7)', cottage: 'Ruined cottage' };
+// For each setting: the grounds to pick from, and [filler, label, smallest unit, models it replaces]
+const THEMES = {
+  desert: {
+    grounds: [['mixed', 'Mixed sand'], ['straight', 'Straight ripples'], ['crescent', 'Curved ripples'], ['wide', 'Wide waves'], ['smooth', 'Smooth sand']],
+    first: 'coffins',
+    fillers: [
+      ['', 'No filler', 20, 0], ['grave', 'Grave stone', 20, 4], ['scarab', 'Scarab altar', 20, 4], ['jackal', 'Jackal statue', 20, 4],
+      ['coffins', 'Coffins', 20, 6], ['king', 'Fallen king', 20, 6], ['beast', 'Beast skeleton', 30, 8], ['columns', 'Broken columns', 30, 8],
+      ['jackal+scarab_right', 'Jackal and scarab', 40, 8], ['coffins+scarab_right', 'Coffins and scarab', 40, 10],
+      ['king+scarab_right', 'Fallen king and scarab', 40, 10], ['throne', 'Throne room', 40, 12]],
+  },
+  empire: {
+    grounds: [['road', 'Cobbled road'], ['field', 'Ploughed field']],
+    first: 'kings_coffin',
+    fillers: [
+      ['', 'No filler', 20, 0], ['crossroads', 'Crossroads', 20, 4], ['well', 'Village well', 20, 4],
+      ['kings_coffin', "King's coffin", 20, 6], ['cart', 'Treasure cart', 20, 6], ['hauled', 'Jackal on a sledge', 30, 6],
+      ['cottage', 'Ruined cottage', 30, 8], ['crossroads+well_right', 'Crossroads and well', 40, 8],
+      ['kings_coffin+well_right', "King's coffin and well", 40, 10], ['cart+well_right', 'Treasure cart and well', 40, 10],
+      ['hauled+well_right', 'Jackal on a sledge and well', 40, 10], ['cottage+well_right', 'Ruined cottage and well', 40, 12]],
+  },
+};
+const theme = () => document.querySelector('input[name=theme]:checked').value;
 
 const get = async u => {
   const r = await fetch(u);
@@ -25,10 +45,11 @@ const get = async u => {
 };
 
 // One closed solid from a grid of heights. Skirts keep their own normals so edges stay crisp.
-function baseGeometry(h) {
+function baseGeometry(h, bare, ground) {
   const at = i => GAP / 2 + (BASE - GAP) * i / (N - 1) - BASE / 2;
-  const p = [], ix = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) p.push(at(i), at(j), h[j * N + i] / 1000);
+  const p = [], ix = [], col = [], c = new T.Color();
+  const paint = i => c.lerpColors(SAND, ground || SAND, bare[i] / 255).toArray(col, col.length);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { p.push(at(i), at(j), h[j * N + i] / 1000); paint(j * N + i); }
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
     const a = j * N + i;
     ix.push(a, a + 1, a + N + 1, a, a + N + 1, a + N);
@@ -42,10 +63,12 @@ function baseGeometry(h) {
     const [a, b] = [ring[k], ring[k + 1]], n = p.length / 3;
     const za = h[a[1] * N + a[0]] / 1000, zb = h[b[1] * N + b[0]] / 1000;
     p.push(at(a[0]), at(a[1]), 0, at(b[0]), at(b[1]), 0, at(b[0]), at(b[1]), zb, at(a[0]), at(a[1]), za);
+    for (const q of [a, b, b, a]) paint(q[1] * N + q[0]);
     ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
   g.setIndex(ix);
   g.computeVertexNormals();
   return g;
@@ -57,7 +80,8 @@ function fillerGeometry(buf, info) {
   const p = new Float32Array(nv * 3);
   for (let i = 0; i < nv * 3; i++) p[i] = q[i] / 600;
   const stone = new Uint8Array(buf, 8 + nf * 12 + nv * 6, nv), col = new Float32Array(nv * 3), c = new T.Color();
-  for (let i = 0; i < nv; i++) c.lerpColors(SAND, STONE, stone[i] / 255).toArray(col, i * 3);
+  const bare = new Uint8Array(buf, 8 + nf * 12 + nv * 7, nv);
+  for (let i = 0; i < nv; i++) c.lerpColors(SAND, BARE.road, bare[i] / 255).lerp(STONE, stone[i] / 255).toArray(col, i * 3);
   let g = new T.BufferGeometry();
   g.setAttribute('color', new T.BufferAttribute(col, 3));
   g.setAttribute('position', new T.BufferAttribute(p, 3));
@@ -123,15 +147,58 @@ function drawMap(p) {
 }
 
 function setChoices() {
-  const size = +$('unit').value, keep = $('filler').value;
-  $('filler').replaceChildren(...CHOICES.filter(c => c[2] <= size).map(([v, t]) => new Option(t, v)));
-  if ([...$('filler').options].some(o => o.value === keep)) $('filler').value = keep;
+  const size = +$('unit').value, keep = $('filler').options.length ? $('filler').value : null, t = THEMES[theme()];
+  const fits = t.fillers.filter(c => c[2] <= size);
+  $('filler').replaceChildren(...fits.map(([v, name, , n]) => new Option(n ? `${name}, ${n} models` : name, v)));
+  $('filler').value = fits.some(c => c[0] === keep) ? keep : t.first;
+}
+
+function setTheme() {
+  const t = theme();
+  $('sand').replaceChildren(...THEMES[t].grounds.map(([v, name]) => new Option(name, v)));
+  setChoices();
+  for (const e of document.querySelectorAll('[data-theme]')) e.hidden = e.dataset.theme !== t;
+}
+
+// The filler list further down the page.
+function setFilters(show) {
+  const cards = [...document.querySelectorAll('#cards li')], picks = ['f-from', 'f-unit', 'f-size'].map($);
+  const apply = () => {
+    const [from, unit, size] = picks.map(p => p.value);
+    let n = 0;
+    for (const c of cards) {
+      const d = c.dataset;
+      c.hidden = !((!from || d.from.split(' ').includes(from)) && (!unit || +d.min <= +unit) && (!size || d.models === size));
+      n += !c.hidden;
+    }
+    $('found').textContent = n ? `Showing ${n} of ${cards.length}.` : 'No filler matches all three. Try a different size.';
+    $('clear').hidden = !picks.some(p => p.value);
+  };
+  for (const p of picks) p.addEventListener('change', apply);
+  $('clear').addEventListener('click', () => { for (const p of picks) p.value = ''; apply(); $('f-from').focus(); });
+  for (const c of cards) c.querySelector('button').addEventListener('click', () => show(c.dataset));
+  $('filters').hidden = false;
+  for (const c of cards) c.querySelector('button').hidden = false;
+  apply();
 }
 
 function setup(onChange) {
-  setChoices();
-  $('filler').value = 'coffins';
+  setTheme();
   const change = () => { drawMap(plan()); onChange(); };
+  for (const e of document.querySelectorAll('input[name=theme]')) e.addEventListener('change', () => {
+    setTheme();
+    change();
+    $('f-from').value = theme();
+    $('f-from').dispatchEvent(new Event('change'));
+  });
+  setFilters(d => {
+    document.querySelector(`input[name=theme][value=${d.from.split(' ')[0]}]`).checked = true;
+    if (+$('unit').value < +d.min) $('unit').value = d.min;
+    setTheme();
+    $('filler').value = d.filler;
+    change();
+    stage.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
   $('unit').addEventListener('change', () => { setChoices(); change(); });
   $('filler').addEventListener('change', change);
   $('sand').addEventListener('change', change);
@@ -180,17 +247,35 @@ async function start(on) {
   ctl.maxPolarAngle = 1.45;
   r.domElement.style.touchAction = 'pan-y';
 
-  const mat = carved => new T.MeshStandardMaterial(carved ? { vertexColors: true, roughness: 0.95 } : { color: SAND, roughness: 0.95 });
+  const mat = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const shapes = {}, carved = {};
-  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b), g: {} }));
-  const baseShape = (s, n) => s.g[n] ||= baseGeometry(s.h.subarray((n - 1) * N * N, n * N * N));
+  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), bare: new Uint8Array(b, N * N * 60), ground: BARE[s], g: {} }));
+  const baseShape = (s, n) => s.g[n] ||= baseGeometry(...[s.h, s.bare].map(a => a.subarray((n - 1) * N * N, n * N * N)), s.ground);
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
+
+  // Plain 30 mm people, one to a base, for judging scale.
+  const limbs = [[1.5, 13, -1.9, 6.5], [1.5, 13, 1.9, 6.5], [3, 10, 0, 18.5], [1.1, 10, -4.4, 18], [1.1, 10, 4.4, 18]].map(([r, h, x, z]) =>
+    new T.CylinderGeometry(r, r * 0.9, h, 14).rotateX(Math.PI / 2).translate(x, 0, z));
+  const person = mergeGeometries([...limbs, new T.SphereGeometry(2.7, 18, 12).translate(0, 0, 27.3)]);
+  const grey = new T.MeshStandardMaterial({ color: 0x9fb0c6, roughness: 0.8 });
+  let people = [];
+  const populate = () => {
+    for (const m of people) scene.remove(m);
+    people = $('people').checked ? parts.filter(m => m.userData.stand).map(m => {
+      const f = new T.Mesh(person, grey);
+      f.position.set(m.position.x, m.position.y, m.userData.stand);
+      f.castShadow = f.receiveShadow = true;
+      scene.add(f);
+      return f;
+    }) : [];
+  };
 
   let parts = [], picked = null, turn = 0, aimed = false;
   const draw = () => r.render(scene, cam);
   const place = () => {
     const s = 1 + $('spread').value / 100;
     for (const m of parts) m.position.set(m.userData.home[0] * s, m.userData.home[1] * s, 0);
+    populate();
     size();
   };
   const pick = m => {
@@ -220,11 +305,11 @@ async function start(on) {
     const at = (f, k) => [(f - 1 + k[0] / 2 - p.files / 2) * BASE, (k[2] - 1 + k[1] / 2 - p.ranks / 2) * BASE];
     const next = p.bases.map(c => {
       const m = new T.Mesh(baseShape(sand, c.n), mat());
-      m.userData = { name: `base ${c.n}`, url: stlOf(c.n), home: at(c.f, [1, 1, c.r]) };
+      m.userData = { name: `base ${c.n}`, url: stlOf(c.n), home: at(c.f, [1, 1, c.r]), stand: sand.h[(c.n - 1) * N * N + N * N / 2 + N / 2] / 1000 };
       return m;
     });
     for (const n of p.fillers) {
-      const i = FILLERS[n], m = new T.Mesh(await fillerShape(n), mat(true));
+      const i = FILLERS[n], m = new T.Mesh(await fillerShape(n), mat());
       m.userData = { name: NAMES[n], url: 'stl/' + i.stl, home: at(i.file, [i.files, i.ranks, i.rank]) };
       next.push(m);
     }
@@ -249,6 +334,7 @@ async function start(on) {
   });
   ctl.addEventListener('change', draw);
   $('spread').addEventListener('input', place);
+  $('people').addEventListener('change', () => { populate(); draw(); });
   on.change = () => show().catch(e => console.warn(e));
   await show();
   stage.querySelector('img').remove();

@@ -1,10 +1,12 @@
-# Tomb Kings desert bases and unit fillers
+# Tomb Kings bases and unit fillers
 
 Square 25 mm bases for units of 20, 30 and 40, with dunes that carry on from one
-base to the next, in five sand patterns, and eight unit fillers that fit into them.
+base to the next, for the desert and for an army marching through the Empire, and unit fillers that
+fit into them. Everything is sized for 28 to 32 mm figures, about 17 mm to the metre.
 
 ![bases](preview/bases.jpg)
 ![with filler](preview/bases_with_filler.jpg)
+![Empire road](preview/ground_road.jpg)
 
 ## Bases
 
@@ -41,6 +43,17 @@ The dunes are the same in all five, so you can swap a base for the same number f
 another folder. The ripples won't join up exactly where two patterns meet, but the
 step is under 1 mm.
 
+### Empire ground
+
+| Folder | Looks like |
+|---|---|
+| `road` | Cobbled road with cart ruts. The Empire fillers use this one |
+| `field` | Ploughed field |
+
+The front two ranks stand on Empire ground. Sand starts to cover it around the third
+rank and the back rank is nearly all desert. The numbers and dunes are the same as the
+desert sets, so desert bases can go behind them.
+
 ## Unit fillers
 
 They all start at the third rank, so the front two ranks are always models. The
@@ -57,7 +70,18 @@ numbers of the bases they replace are on the bottom.
 | Broken columns | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
 | Throne room | 12 | 100 x 75 mm | 15-18, 21-24, 27-30 | 40 |
 
-In a unit of 40, `filler_50x50_scarab_files_6-7.stl` can go next to the coffins, the
+On the Empire road:
+
+| Filler | Models | Size | Replaces | Fits units of |
+|---|---|---|---|---|
+| King's coffin | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+| Treasure cart | 6 | 75 x 50 mm | 14-16, 20-22 | 20, 30, 40 |
+| Jackal on a sledge | 6 | 50 x 75 mm | 15, 16, 21, 22, 27, 28 | 30, 40 |
+| Crossroads | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Village well | 4 | 50 x 50 mm | 15, 16, 21, 22 | 20, 30, 40 |
+| Ruined cottage | 8 | 100 x 50 mm | 14-17, 20-23 | 30, 40 |
+
+`march_50x50_well_files_6-7.stl` can go next to any of these in a unit of 40. For the desert set, `filler_50x50_scarab_files_6-7.stl` can go next to the coffins, the
 king or the jackal.
 
 ## Printing (0.4 mm nozzle, no supports)
@@ -65,8 +89,8 @@ king or the jackal.
 - Bases: print them on edge, the way they load, at 0.16 mm layers with a 4 mm
   brim. If you print them flat you will see layer lines all over the sand.
 - Fillers: print them upright at 0.12 mm layers, or use adaptive layers. The beam on
-  the broken columns is a 10 mm bridge. The ribs on the beast are thin, so print that
-  one slowly.
+  the broken columns is a 10 mm bridge. The ribs on the beast and the
+  poles beside the king's coffin are thin, so print those slowly.
 - Print two bases that sit next to each other first. If they are too tight, raise
   `GAP` in `make_bases.py`.
 

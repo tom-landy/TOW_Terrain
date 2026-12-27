@@ -4,6 +4,7 @@ x runs along the frontage, y runs from the front rank (0) to the back. The
 field wraps in both directions, so a second set continues the first.
 """
 import numpy as np
+from scipy.spatial import cKDTree
 
 BASE = 25.0        # mm, base size. 20.0 for old-edition squares
 FILES, RANKS = 6, 5
@@ -36,7 +37,10 @@ def dune(x, y):
 
 
 # Ripple patterns. All sit on the same dunes, so bases with the same number swap freely.
-STYLES = ("mixed", "straight", "crescent", "smooth", "wide")
+DESERT = ("mixed", "straight", "crescent", "smooth", "wide")
+# Empire ground with the desert blowing in from the back ranks. Same dunes again.
+EMPIRE = ("road", "field")
+STYLES = DESERT + EMPIRE
 
 
 def _straight(u, v):
@@ -90,9 +94,75 @@ def ripple(x, y, style="mixed"):
     return sum(k * f(u, v) for k, f in zip(w, one.values())) / sum(w)
 
 
+def _stones(nx, ny, jitter, seed):
+    """Staggered, jittered points that repeat with the field, with a random number each."""
+    rng = np.random.default_rng(seed)
+    i, j = np.meshgrid(np.arange(nx), np.arange(ny))
+    px = (i + .5 * (j % 2) + rng.uniform(-jitter, jitter, i.shape)) * W / nx
+    py = (j + .5 + rng.uniform(-jitter, jitter, i.shape)) * D / ny
+    p, r = np.c_[px.ravel(), py.ravel()], rng.random(i.size)
+    shifts = [(a * W, b * D) for a in (-1, 0, 1) for b in (-1, 0, 1)]
+    return cKDTree(np.concatenate([p + s for s in shifts])), np.tile(r, 9)
+
+
+_CLODS = _stones(46, 38, .42, 9)
+_SETTS = np.random.default_rng(4).random((36, 40, 2))     # 3.7 x 3.5 mm, about 20 cm in real life
+
+
+def _cells(which, x, y):
+    tree, rand = which
+    d, k = tree.query(np.c_[np.ravel(x % W), np.ravel(y % D)], k=2)
+    return d[:, 0].reshape(x.shape), (d[:, 1] - d[:, 0]).reshape(x.shape), rand[k[:, 0]].reshape(x.shape)
+
+
+def _road(x, y):
+    """Worn cobbles in rows, with cart ruts and a few stones missing."""
+    u, v = x / W * T, y / D * T
+    ny, nx, _ = _SETTS.shape
+    q = y / D * ny + .30 * np.sin(3 * u + v) + .10 * np.sin(11 * u - 2 * v) + .04 * np.sin(26 * u + 9 * v)
+    j = np.floor(q)
+    row = j.astype(int) % ny
+    p = x / W * nx + .5 * (row % 2) + .3 * _SETTS[row, 0, 1] + .13 * np.sin(9 * v + 3 * u) + .04 * np.sin(31 * v - 7 * u)
+    i = np.floor(p)
+    r = _SETTS[row, i.astype(int) % nx, 0]
+    ex, ey = (.5 - np.abs(p - i - .5)) * W / nx, (.5 - np.abs(q - j - .5)) * D / ny
+    e = 1.2 - np.hypot(np.clip(1.2 - ex, 0, None), np.clip(1.2 - ey, 0, None))     # rounded corners
+    s = np.clip(e / 1.0, 0, 1)
+    top = s * s * (3 - 2 * s) * (.66 + .26 * (r - .5))
+    top = np.where(r < .04, .2 * top, top)
+    rut = np.abs((x - 20 + 2.2 * np.sin(v) + 1.2 * np.sin(2 * v + u)) % 37.5 - 18.75)
+    return top + .06 - .55 * np.exp(-(rut / 2.4) ** 2)
+
+
+def _field(x, y):
+    """Ploughed furrows running with the march, broken into clods."""
+    u, v = x / W * T, y / D * T
+    p = 17 * u + .9 * np.sin(v + u) + .45 * np.sin(3 * v - 2 * u)
+    p = p + .3 * np.sin(23 * v + 5 * u)
+    d, e, r = _cells(_CLODS, x, y)
+    clod = np.clip(e / 2.2, 0, 1) * (.08 + .42 * r ** 2)
+    return .34 + .74 * np.sin(p + .35 * np.sin(p)) + clod
+
+
+def relief(x, y, style="mixed", drift=0.0, flat=0.0):
+    """Texture on top of the dunes, and how much of it is bare ground (0 sand, 1 ground)."""
+    x, y, drift = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float), np.asarray(drift, float))
+    if style in DESERT:
+        return ripple(x, y + drift * .8, style) * (1 - .7 * flat) + drift, np.zeros(x.shape)
+    u, v = x / W * T, y / D * T
+    wander = 13 * np.sin(2 * u + v + 1) + 8 * np.sin(3 * u - 2 * v) + 5 * np.sin(7 * u + 2 * v + 2)
+    b = np.clip((y + wander - 12) / 84, 0, 1)
+    b = b * b * (3 - 2 * b)                     # 0 at the front rank, 1 at the back
+    ground = {"road": _road, "field": _field}[style](x, y) * (1 - .45 * flat) - {"road": 1.45, "field": 2.0}[style] * b
+    sand = ripple(x, y + drift * .8, "mixed") * (1 - .7 * flat) - 1.5 * (1 - b) + drift
+    k = .35
+    h = np.clip(.5 + .5 * (ground - sand) / k, 0, 1)
+    return sand + (ground - sand) * h + k * h * (1 - h), h
+
+
 def sand_height(x, y, style="mixed", pads=True):
     x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
-    h, r = dune(x, y), ripple(x, y, style)
+    h, t = dune(x, y), 0.0
     if pads:
         cx = (np.floor(x / BASE) + .5) * BASE
         cy = (np.floor(y / BASE) + .5) * BASE
@@ -104,5 +174,4 @@ def sand_height(x, y, style="mixed", pads=True):
                          dune(cx, cy + e) - dune(cx, cy - e)) / (2 * e)
         ease = np.clip(1 - np.tan(np.radians(MAX_TILT)) / slope, 0.15, 1)
         h = h + ease * t * (dune(cx, cy) - h)
-        r = r * (1 - 0.7 * t)
-    return h + r
+    return h + relief(x, y, style, flat=t)[0]
