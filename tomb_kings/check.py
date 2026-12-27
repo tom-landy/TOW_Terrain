@@ -1,0 +1,53 @@
+"""Checks the exported STLs: solid, sized, seams matching, printable."""
+import glob, os
+import numpy as np, trimesh
+from sand import *
+from make_bases import OUT, GAP
+
+def overhang(m, lim=50):
+    """Area leaning more than lim degrees past vertical, bed face excluded."""
+    down = -m.face_normals[:, 2]
+    bad = (down > np.sin(np.radians(lim))) & (m.triangles_center[:, 2] > .3)
+    return m.area_faces[bad].sum(), m.area
+
+tiles, bad = {}, []
+for p in sorted(glob.glob(OUT + "/bases/*.stl")):
+    m = trimesh.load(p)
+    r, f = int(p[-11]), int(p[-5])
+    if not (m.is_watertight and m.volume > 0 and m.body_count == 1): bad.append(p)
+    o, a = overhang(m)
+    w = m.copy(); w.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [0, 1, 0]))
+    w.apply_translation(-w.bounds[0] + [GAP / 2, GAP / 2, 0])
+    tiles[r, f] = w, o / a, m.extents
+print("bases", len(tiles), "faulty", bad)
+e = np.array([t[2] for t in tiles.values()])
+print("width/depth %.2f-%.2f mm, thickest %.1f-%.1f mm" % (e[:, 1:].min(), e[:, 1:].max(), e[:, 0].min(), e[:, 0].max()))
+print("worst overhang share %.1f%%" % (100 * max(t[1] for t in tiles.values())))
+
+def edge(w, axis, hi):
+    v = w.vertices; c = v[:, axis]
+    k = (np.abs(c - (c.max() if hi else c.min())) < .03) & (v[:, 2] > 1)
+    q = v[k][:, [1 - axis, 2]]; q = q[np.argsort(q[:, 0])]
+    return np.interp(np.linspace(.2, 24.8, 100), q[:, 0], q[:, 1])
+gap = []
+for (r, f), (w, *_) in tiles.items():      # wraps, so also proves a second set continues
+    gap.append(np.abs(edge(w, 0, 1) - edge(tiles[r, f % FILES + 1][0], 0, 0)).max())
+    gap.append(np.abs(edge(w, 1, 1) - edge(tiles[r % RANKS + 1, f][0], 1, 0)).max())
+print("height step across %d seams: worst %.3f mm" % (len(gap), max(gap)))
+tilt = []
+for r in range(RANKS):
+    for f in range(FILES):
+        g = np.linspace(-6, 6, 25); X, Y = np.meshgrid(g, g); k = np.hypot(X, Y) < 6
+        z = sand_height(X + (f + .5) * BASE, Y + (r + .5) * BASE)
+        c = np.linalg.lstsq(np.c_[X[k], Y[k], np.ones(k.sum())], z[k], rcond=None)[0]
+        tilt.append(np.degrees(np.arctan(np.hypot(*c[:2]))))
+print("standing spot tilt: median %.1f, worst %.1f deg" % (np.median(tilt), max(tilt)))
+fl = trimesh.load(OUT + "/filler_75x50_fallen_king.stl")
+o, a = overhang(fl, 55)
+print("filler", fl.extents.round(2), "watertight", fl.is_watertight, "bodies", fl.body_count,
+      "volume %.0f cm3, overhang share %.1f%%" % (fl.volume / 1000, 100 * o / a))
+v = fl.vertices - fl.bounds[0]; k = (v[:, 1] < .03) & (v[:, 2] > 1)
+q = v[k]; q = q[np.argsort(q[:, 0])]
+xs = np.linspace(1, 74, 300)
+want = sand_height(xs + BASE, np.full(300, BASE + GAP / 2))
+print("filler front rim vs dune field: worst %.3f mm" % np.abs(np.interp(xs + .0, q[:, 0] + GAP / 2, q[:, 2]) - want).max())
