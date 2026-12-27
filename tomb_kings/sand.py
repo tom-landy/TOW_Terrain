@@ -39,9 +39,9 @@ def dune(x, y):
 # Ripple patterns. All sit on the same dunes, so bases with the same number swap freely.
 DESERT = ("mixed", "straight", "crescent", "smooth", "wide")
 # Empire ground with the desert blowing in from the back ranks. Same dunes again.
-EMPIRE = ("track", "field", "street")
+EMPIRE = ("track", "lane", "meadow", "field", "farmyard", "stream", "flags", "street", "burnt")
 # Hard desert ground, also with sand blowing in from the back. Works with the desert fillers.
-HARD = ("paving", "mud", "rock")
+HARD = ("paving", "mud", "rock", "ruins", "bones")
 # Woodland all the way back, with only a little sand. From the third rank on, both are the same.
 WOODS = ("forest", "path")
 GROUND = EMPIRE + HARD + WOODS
@@ -179,6 +179,8 @@ def turf(x, y, style):
         u, v = x / W * T, y / D * T
         moss = np.sin(2 * u + v + 1 + 1.3 * np.sin(3 * v - u)) * np.sin(u - 2 * v + 1.5 * np.sin(2 * u + v)) + .3 * np.sin(7 * u + 5 * v) * np.sin(6 * v - 4 * u) + .12 * np.sin(17 * u - 13 * v)
         return .8 * np.clip((moss - .12) * 1.8, 0, 1) * (_off_path(x, y)[0] if style == "path" else 1)
+    if style in VARIED:
+        return np.clip(VARIED[style](x, y)[1], 0, 1)
     if style != "track":
         return np.zeros(x.shape)
     m, mid = _verge(x, y)
@@ -295,10 +297,291 @@ def _path(x, y):
     return dirt * (1 - m) + litter * m
 
 
+# ---- grounds that change across the unit. Each returns height, how grassy, and how much of its second colour ----
+
+def _noise(x, y, size, seed, n=20):
+    """Soft random bumps about size mm across, repeating with the field. Roughly -1 to 1."""
+    rng = np.random.default_rng(seed)
+    a, k = rng.uniform(0, T, n), rng.uniform(.6, 1.25, n) / size
+    i, j = np.round(k * np.cos(a) * W), np.round(k * np.sin(a) * D)
+    ph = rng.uniform(0, T, n)
+    return sum(np.sin(T * (p * x / W + q * y / D) + s) for p, q, s in zip(i, j, ph)) / np.sqrt(n) * .8
+
+
+def _ease(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def _near(which, x, y):
+    """Offset to the nearest scattered point, turned to that point's own angle, and three random numbers."""
+    tree, rand = which
+    k = tree.query(np.c_[np.ravel(x % W), np.ravel(y % D)])[1]
+    dx, dy = (np.ravel(x % W) - tree.data[k, 0]).reshape(x.shape), (np.ravel(y % D) - tree.data[k, 1]).reshape(x.shape)
+    r = rand[k].reshape(x.shape)
+    a = r * 97.0
+    return dx * np.cos(a) + dy * np.sin(a), dy * np.cos(a) - dx * np.sin(a), r, (r * 13) % 1, (r * 71) % 1
+
+
+def _slab(p, q, a, b, soft=.45):
+    """1 inside a rectangle of half sizes a and b, easing to 0 at its edge."""
+    return np.clip(np.minimum(a - np.abs(p), b - np.abs(q)) / soft, 0, 1)
+
+
+def _bar(x, y, cx, cy, turn, half, wide):
+    """Along and across a straight piece lying at (cx, cy), and 1 where it is."""
+    dx, dy, a = (x - cx + W / 2) % W - W / 2, y - cy, np.radians(turn)
+    p, q = dx * np.cos(a) + dy * np.sin(a), dy * np.cos(a) - dx * np.sin(a)
+    return p, q, _slab(p, q, half, wide, .3)
+
+
+_MARKS = _stones(22, 18, .40, 51)        # 6.8 mm apart
+_BITS = _stones(30, 25, .46, 52)         # 5 mm apart
+_BIG = _stones(13, 11, .42, 53)          # 11.5 mm apart
+_FLAGS = _stones(17, 15, .34, 54)
+_PEBBLES = _stones(76, 64, .40, 55)
+
+
+def _grass(x, y):
+    """Tufts, from cropped to long in patches."""
+    tree, rand = _TUFTS
+    d, k = tree.query(np.c_[np.ravel(x % W), np.ravel(y % D)])
+    d, r = d.reshape(x.shape), rand[k].reshape(x.shape)
+    th = np.arctan2(np.ravel(y % D) - tree.data[k, 1], np.ravel(x % W) - tree.data[k, 0]).reshape(x.shape)
+    blades = .5 + .5 * np.cos(5 * th + r * 40)
+    long = _ease(.5 + 1.1 * _noise(x, y, 34, 61))
+    return .15 * _noise(x, y, 13, 62) + np.clip(1.08 - d / (1.35 + 1.25 * blades), 0, 1) * (.22 + .95 * long) * (.6 + .6 * r)
+
+
+def _pebble(x, y, part, size=1.0):
+    c, ce, r = _cells(_CLODS, x, y)
+    return np.where(r < part, .66 * size * np.sqrt(np.clip(1 - (c / (.8 + size * (.4 + .8 * r / part))) ** 2, 0, 1)), 0)
+
+
+def _prints(x, y, hoof=.5):
+    """Hoof and boot marks pressed into soft ground, with a low rim."""
+    p, q, r, s, t = _near(_MARKS, x, y)
+    d = np.hypot(p, q)
+    horse = np.exp(-((d - 1.35) / .55) ** 2) * _ease((p + 1.1) / .8)                    # horseshoe, open at the back
+    sole = np.maximum(1 - np.hypot(p - .8, q * 1.1) / 1.45, 1 - np.hypot(p + 1.6, q * 1.1) / 1.0)
+    boot = _ease(sole / .4)
+    mark = np.where(s < hoof, horse, boot)
+    rim = np.exp(-((np.where(s < hoof, d - 2.5, -sole * 1.6 - .45)) / .5) ** 2)
+    return (-.52 * mark + .16 * rim) * (t < .8)
+
+
+def _lane(x, y):
+    """A lane running with the march, ploughed on one side and meadow on the other."""
+    u, v = x / W * T, y / D * T
+    mid = (x - 70 - 6 * np.sin(1.2 * v + .5) - 1.5 * np.sin(3 * v) + W / 2) % W - W / 2
+    edge = 19 + 1.3 * np.sin(6 * v + 1) + .8 * np.sin(11 * v)
+    off = np.abs(mid) - edge
+    verge = _ease(off / 2.5 + .5)
+    dirt = .16 * _noise(x, y, 8, 71) - .10 + _pebble(x, y, .10)
+    for side, w in ((-1, 0), (1, 2.1)):
+        rut = np.abs(mid - side * 12.6 - .7 * np.sin(3 * v + w))
+        wet = _ease(.5 + 1.6 * np.sin(2.3 * v + w * 2))                                  # deeper, flatter stretches
+        dirt = dirt - (.45 + .25 * wet) * np.exp(-(rut / (1.6 + .5 * wet)) ** 4) + .24 * np.exp(-((rut - 3.0) / 1.0) ** 2)
+    dirt = dirt + _prints(x, y, .75) * _ease((8.5 - np.abs(mid)) / 2)
+    grass, field = _grass(x, y), _field(x, y) - .1
+    far = _ease((off - 5.5) / 2.5)                                                       # a grass strip, then the plough
+    plough = far * (mid < 0) * _ease((mid + 74) / 4)
+    side = (grass + .25 * np.exp(-((off - 2.5) / 2.0) ** 2)) * (1 - plough) + field * plough
+    return dirt * (1 - verge) + side * verge, verge * (1 - plough), 0 * x
+
+
+def _meadow(x, y):
+    """Rough grass with a trodden path, molehills and a few stones."""
+    u, v = x / W * T, y / D * T
+    mid = (x - 30 - .75 * y - 5 * np.sin(1.5 * v) + W / 2) % W - W / 2
+    path = 1 - _ease((np.abs(mid * .8) - 4.6 + .9 * np.sin(7 * v) + .5 * np.sin(13 * v)) / 2 + .5)
+    p, q, r, s, t = _near(_BIG, x, y)
+    d = np.hypot(p, q)
+    hill = 1.35 * np.sqrt(np.clip(1 - (d / (2.5 + 1.0 * s)) ** 2, 0, 1)) * (r < .13)
+    rock = np.clip(1.5 - np.hypot(p / 1.4, q) * .62 + .07 * np.sin(4 * np.arctan2(q, p) + 9 * s), 0, .95 + .2 * p * .3) * (r > .90)
+    d2, ce, cr = _cells(_PEBBLES, x, y)
+    hill = np.where(hill > 0, hill + .16 * np.clip(ce / .8, 0, 1), 0)
+    dirt = .13 * _noise(x, y, 7, 72) - .22 + _pebble(x, y, .12, .8)
+    ground = _grass(x, y) * (1 - path) + dirt * path
+    top = np.maximum(ground, np.maximum(hill, rock))
+    return top, (1 - path) * (hill <= 0) * (rock < .3), (rock >= .3) * 1.0
+
+
+def _stream(x, y):
+    """A shallow stream crossing in front, with a pebble edge, stepping stones and long grass on the banks."""
+    u, v = x / W * T, y / D * T
+    mid = y - 26 - 4.5 * np.sin(u + .6) - 1.8 * np.sin(3 * u + 1)
+    off = np.abs(mid) - (12.5 + 1.8 * np.sin(2 * u + 2) + .8 * np.sin(7 * u))
+    water = 1 - _ease(off / 1.2 + .5)
+    flow = 1.0 * np.sin(24 * u + 1.2 * np.sin(mid * .55 + 3 * u) - .028 * mid ** 2 + 2.2 * _noise(x, y, 17, 73))
+    wave = -.42 + .15 * flow * (.55 + .45 * _noise(x, y, 26, 74)) + .07 * np.sin(mid * 2.1 + 3 * np.sin(5 * u))
+    p, q, r, s, t = _near(_BIG, x, y)
+    d = np.hypot(p / (1 + .35 * s), q) + .16 * np.sin(5 * np.arctan2(q, p) + 9 * r)
+    size = 2.0 + 1.5 * s
+    wet = r < .42
+    stone = np.where(wet, np.clip((size - d) / .7, 0, 1) * (.75 + .3 * t + .06 * p), 0) * _ease((-off - 1) / 2)
+    ring = np.where(wet, .15 * np.sin(4.2 * (d - size)) * np.exp(-np.abs(d - size - .8) / 1.6), 0)
+    d2, ce, cr = _cells(_PEBBLES, x, y)
+    shingle = .58 * np.sqrt(np.clip(1 - (d2 / (.72 + .40 * cr)) ** 2, 0, 1)) * (.7 + .5 * cr) - .25
+    beach = np.exp(-((off - 1.6) / (2.6 + 1.2 * np.sin(4 * u))) ** 4)
+    bank = _grass(x, y) + .55 * np.exp(-((off - 6) / 3.2) ** 2)
+    land = bank * (1 - beach) + shingle * beach
+    h = np.maximum((wave + ring) * water + land * (1 - water), np.where(stone > .02, stone - .1, -9))
+    return h, (1 - water) * (1 - beach), water * (stone <= .12)
+
+
+def _farmyard(x, y):
+    """Trodden mud with puddles, hoof marks and straw, and what's left of a cobbled corner."""
+    n = _noise(x, y, 24, 75)
+    cob = _ease((_noise(x, y, 52, 76) - .30) / .16)
+    puddle = _ease((-n - .55) / .12) * (1 - cob)
+    mud = .30 * _noise(x, y, 11, 77) + .10 * _noise(x, y, 4.5, 78) + .1 + _prints(x, y, .6) + _pebble(x, y, .07)
+    shore = .2 * np.exp(-((-n - .47) / .07) ** 2) * (1 - cob)
+    straw, where = 0 * x, _ease((_noise(x, y, 30, 79) + .02) / .3)
+    for which, up in ((_BITS, .34), (_MARKS, .46), (_CLODS, .26)):
+        p, q, r, s, t = _near(which, x, y)
+        stalk = np.clip((.52 - np.abs(q + .05 * p * p * (s - .5))) / .3, 0, 1) * (np.abs(p) < 1.9 + 1.2 * s)
+        straw = np.maximum(straw, up * stalk * (t < .35 + .6 * where) * (where > .15))
+    straw = straw * (1 - puddle)
+    h = (mud * (1 - puddle) - .42 * puddle + shore) * (1 - cob) + (_street(x, y) - .05) * cob
+    return h + straw, 0 * x, np.clip(straw / .2, 0, 1)
+
+
+def _flags(x, y):
+    """An old stone road running with the march. Slabs are missing and the grass is taking it back."""
+    u, v = x / W * T, y / D * T
+    mid = (x - 72 - 4 * np.sin(1.1 * v + 1) + W / 2) % W - W / 2
+    d, e, r = _cells(_FLAGS, x + .35 * np.sin(23 * v), y + .35 * np.sin(21 * u))
+    p, q, r, s, t = _near(_FLAGS, x, y)
+    tree, rand = _FLAGS
+    k = tree.query(np.c_[np.ravel(x % W), np.ravel(y % D)])[1]
+    cx, cy = tree.data[k, 0].reshape(x.shape), tree.data[k, 1].reshape(x.shape)
+    # whether a slab is still there is decided once, at its middle
+    cm = (cx - 72 - 4 * np.sin(1.1 * cy / D * T + 1) + W / 2) % W - W / 2
+    there = (np.abs(cm) + 12 * (s - .5) < 32) & (t > .14)
+    f, fe, fr = _cells(_CRACKS, x + .7 * np.sin(17 * v + 6 * u), y + .7 * np.sin(19 * u - 5 * v))
+    crack = np.clip(1 - fe / .7, 0, 1) * (s > .5)
+    rut = np.exp(-((np.abs(mid) - 12.6) / 2.2) ** 2)
+    slab = _ease((e - .5) / .7) * (.92 + .35 * (s - .5) + .055 * p * (t - .5) * 2 + .05 * q * (s - .5) * 2 - .45 * crack - .28 * rut) + .05 * _noise(x, y, 5, 81)
+    dirt = .15 * _noise(x, y, 8, 82) - .12 + _pebble(x, y, .16)
+    green = _ease((np.abs(mid) - 24 + 9 * _noise(x, y, 20, 83)) / 6)
+    under = dirt * (1 - green) + _grass(x, y) * green
+    stone = there & (slab > .16)
+    h = np.where(there, np.maximum(slab, under * .45 * _ease((.9 - e) / .5) - .1), under)
+    return h, green * (~stone), stone * 1.0
+
+
+_BEAMS = ((22, 17, 24, 15, 1.7), (31, 24, -52, 11, 1.5), (92, 13, -12, 17, 1.8), (100, 31, 38, 12, 1.5), (131, 40, 78, 13, 1.7), (58, 45, 8, 14, 1.6),
+          (68, 8, 63, 8, 1.4), (142, 12, 20, 10, 1.5), (12, 52, -30, 11, 1.6), (108, 58, -65, 12, 1.6), (40, 70, 40, 12, 1.6), (84, 76, 12, 11, 1.5))
+
+
+def _burnt(x, y):
+    """What's left of a village: ash, broken bricks, fallen roof tiles and charred beams."""
+    u, v = x / W * T, y / D * T
+    h = .30 * _noise(x, y, 15, 84) + .05 * _noise(x, y, 6, 85) + .05 + _pebble(x, y, .16, .9)
+    red = 0 * x
+    heap = _ease((_noise(x, y, 40, 86) + .15) / .5)
+    for which, up, tile in ((_BITS, 0, False), (_MARKS, .22, False), (_BITS, .1, True)):
+        p, q, r, s, t = _near(which, x + (2.5 if tile else 0), y + (2.5 if tile else 0))
+        half = np.where(s < .4, 1.15, 2.05)                                              # some are snapped in two
+        if tile:
+            piece = _slab(p, q, 1.7, 1.5, .3) * (.55 + .28 * np.cos(q * 1.5)) * (t < .30 * heap)
+        else:
+            piece = _slab(p, q, half, 1.05, .3) * (.95 + .22 * p * (t - .5) + .3 * q * (s - .5)) * (t < .12 + .62 * heap)
+        piece = piece * (1 + .3 * up)
+        lift = np.where(piece > .05, h * .4 + up * heap + piece, -9)
+        red = np.where(lift > h, np.clip(piece / .4, 0, 1), red)
+        h = np.maximum(h, lift)
+    for i, (cx, cy, turn, half, wide) in enumerate(_BEAMS):
+        p, q, on = _bar(x, y, cx, cy, turn, half, wide)
+        char = .14 * np.maximum(np.sin(p * 1.9 + .6 * np.sin(q * 3 + i)), 0) + .10 * np.sin(q * 3.4 + 1.2 * np.sin(p * .4))      # scorched into blocks
+        top = np.where(on > 0, on * (1.45 + .035 * p * (-1) ** i) - char * on, -9)
+        red = np.where(top > h, 0, red)
+        h = np.maximum(h, top)
+    return h, 0 * x, red
+
+
+_BONES = ((16, 20, 30), (47, 12, -40), (88, 34, 15), (121, 15, 70))
+
+
+def _bones(x, y):
+    """Packed sand and gravel with old bones coming to the surface."""
+    u, v = x / W * T, y / D * T
+    sand = .5 * ripple(x, y, "smooth") + .14 * _noise(x, y, 9, 87) + .2 + _pebble(x, y, .14, .8)
+    bone = -9 + 0 * x
+    p, q, r, s, t = _near(_BIG, x, y)
+    # loose long bones with knuckled ends
+    long = np.where((np.abs(p) < 3.6) & (np.abs(q) < .85), np.sqrt(np.clip(1 - (q / .85) ** 2, 0, 1)) * .95, -9)
+    for end in (-3.6, 3.6):
+        for side in (-.65, .65):
+            long = np.maximum(long, 1.15 * np.sqrt(np.clip(1 - ((p - end) ** 2 + (q - side) ** 2) / 1.05, 0, None)) - 9 * (((p - end) ** 2 + (q - side) ** 2) > 1.05))
+    bone = np.where(t < .42, np.maximum(bone, long + .1), bone)
+    # skulls looking up at the sky
+    d = np.hypot(p / 1.15, q)
+    skull = np.where(d < 2.2, 1.75 * np.sqrt(np.clip(1 - (d / 2.25) ** 2, 0, 1)), -9)
+    skull = np.maximum(skull, np.where((np.abs(q) < 1.15) & (p > 0) & (p < 3.1), .95, -9))
+    for side in (-.85, .85):
+        skull = skull - 1.0 * np.exp(-(((p - 1.0) / .62) ** 2 + ((q - side) / .55) ** 2) ** 2)
+    skull = skull - .6 * np.exp(-(((p - 2.2) / .45) ** 2 + (q / .35) ** 2) ** 2)
+    bone = np.where((t > .42) & (t < .58), np.maximum(-9, skull + .1), bone)
+    # rib cages: a spine with ribs curving away on both sides
+    for i, (cx, cy, turn) in enumerate(_BONES):
+        a, b, _ = _bar(x, y, cx, cy, turn, 1, 1)
+        spine = np.where((np.abs(a) < 7.5) & (np.abs(b) < 1.1), .9 * np.sqrt(np.clip(1 - (b / 1.1) ** 2, 0, 1)) * (.8 + .25 * np.cos(a * 2.9)), -9)
+        wave = np.abs((a + .055 * b * b + 1.25) % 2.5 - 1.25)
+        rib = np.where((wave < .62) & (np.abs(b) < 5.8 - .10 * np.abs(a) ** 1.4 * .5) & (np.abs(a) < 6.5), (.55 + .75 * np.sin(np.clip(np.abs(b) / 6, 0, 1) * np.pi)) * np.sqrt(np.clip(1 - (wave / .62) ** 2, 0, 1)), -9)
+        here = np.maximum(spine, rib)
+        clear = (np.abs(a) < 9) & (np.abs(b) < 7.5)
+        bone = np.where(clear, here + .12, bone)
+    show = bone > sand
+    return np.maximum(sand, bone), 0 * x, show * 1.0
+
+
+_DRUMS = ((24, 40), (110, 22), (70, 64))
+
+
+def _ruins(x, y):
+    """A fallen temple: broken paving, carved blocks and pieces of column under the sand."""
+    u, v = x / W * T, y / D * T
+    keep = _ease((_noise(x, y, 36, 88) + .25) / .25)
+    sand = .55 * ripple(x, y, "crescent") + .12 * _noise(x, y, 8, 89) + .1 + _pebble(x, y, .22)
+    pav = _paving(x, y) - .05
+    h = np.maximum(sand - .55 * keep, np.where(keep > .02, pav - 1.4 * (1 - keep), -9))
+    stone = ((pav - 1.4 * (1 - keep)) > sand - .55 * keep) * 1.0
+    p, q, r, s, t = _near(_BIG, x, y)
+    block = _slab(p, q, 2.4 + 1.6 * s, 1.7 + .9 * t, .35) * (1.25 + .10 * p * (s - .5) * 2 + .16 * q * (t - .5) * 2)
+    line = .4 * np.clip(1 - np.abs(np.abs(q) - .75) / .3, 0, 1) * (np.abs(p) < 1.7 + 1.4 * s) * (s > .4)       # a carved band
+    block = np.where((r < .34) & (block > .02), block - line, -9)
+    stone = np.where(block > h, 1, stone)
+    h = np.maximum(h, block)
+    for cx, cy in _DRUMS:                                                                                  # column drums lying flat
+        dx, dy = (x - cx + W / 2) % W - W / 2, y - cy
+        d, a = np.hypot(dx, dy), np.arctan2(dy, dx)
+        flute = d - 5.6 + .38 * np.abs(np.cos(10 * a))
+        top = np.where(flute < 0, np.clip(-flute / .4, 0, 1) * (1.3 + .05 * dx) + .10 * np.sin(1.7 * dx + 1.1 * dy) * np.sin(1.3 * dy - .6 * dx) - .6 * (np.maximum(np.abs(dx), np.abs(dy)) < .8), -9)
+        chip = np.hypot(dx - 4.2, dy + 3.4) < 2.6
+        top = np.where(chip, -9, top)
+        stone = np.where(top > h, 1, stone)
+        h = np.maximum(h, top)
+    return h, 0 * x, stone
+
+
+# height, grass and second colour come from one function in these
+VARIED = {"lane": _lane, "meadow": _meadow, "stream": _stream, "farmyard": _farmyard, "flags": _flags, "burnt": _burnt,
+          "bones": _bones, "ruins": _ruins}
+
+
+def accent(x, y, style):
+    """How much of the ground's second colour shows: water, straw, slabs, brick or bone."""
+    x, y = np.broadcast_arrays(np.asarray(x, float), np.asarray(y, float))
+    return np.clip(VARIED[style](x, y)[2], 0, 1) if style in VARIED else np.zeros(x.shape)
+
+
 # texture, how far it sinks under the sand, and where the sand starts and how long it takes to win
 _GROUND = {"track": (_track, 1.6, 12, 84), "field": (_field, 2.0, 12, 84), "street": (_street, 1.45, 12, 84),
            "paving": (_paving, 1.8, 12, 84), "mud": (_mud, 1.6, 12, 84), "rock": (_rock, 2.2, 12, 84),
            "forest": (_litter, 1.7, 74, 110), "path": (_path, 1.7, 74, 110)}
+_GROUND.update({k: (lambda x, y, f=f: f(x, y)[0], 1.9, 12, 84) for k, f in VARIED.items()})
 
 
 def relief(x, y, style="mixed", drift=0.0, flat=0.0):
@@ -311,7 +594,7 @@ def relief(x, y, style="mixed", drift=0.0, flat=0.0):
     ground_fn, sink, start, run = _GROUND[style]
     b = np.clip((y + wander - start) / run, 0, 1)
     b = b * b * (3 - 2 * b)                     # 0 at the front rank, 1 at the back
-    ground = ground_fn(x, y) * (1 - (.8 if style == "path" else .45) * flat) - sink * b
+    ground = ground_fn(x, y) * (1 - (.8 if style == "path" else .7 if style in VARIED else .45) * flat) - sink * b
     sand = ripple(x, y + drift * .8, "mixed") * (1 - .7 * flat) - 1.5 * (1 - b) + drift
     k = .35
     h = np.clip(.5 + .5 * (ground - sand) / k, 0, 1)

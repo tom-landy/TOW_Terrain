@@ -1,5 +1,6 @@
-"""30 interlocking dune bases plus print plates.  python3 make_bases.py"""
+"""30 interlocking dune bases plus print plates.  python3 make_bases.py [styles]"""
 import os
+import sys
 import numpy as np
 import trimesh
 import manifold3d as m3
@@ -118,5 +119,5 @@ def make(style):
 
 
 if __name__ == "__main__":
-    for s in STYLES:
+    for s in sys.argv[1:] or STYLES:
         make(s)

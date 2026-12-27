@@ -51,6 +51,12 @@ step is under 1 mm.
 | `track` | Dirt track with wheel ruts and rough grass. Most Empire fillers use this one |
 | `field` | Ploughed field. The scarecrow uses this one |
 | `street` | Cobbled town street. The fountain uses this one |
+| `lane` | Country lane running with the march, plough on one side and meadow on the other |
+| `meadow` | Short and long grass, a trodden path, molehills and stones |
+| `farmyard` | Mud with puddles, hoof marks, straw and patches of cobbles |
+| `stream` | Shallow stream across the front two ranks, with stepping stones |
+| `flags` | Old stone road running with the march, with slabs missing |
+| `burnt` | Burnt village: ash, bricks and charred beams |
 
 ### Hard desert ground
 
@@ -59,6 +65,8 @@ step is under 1 mm.
 | `paving` | Temple slabs, some cracked |
 | `mud` | Dried river mud |
 | `rock` | Bare sandstone |
+| `ruins` | Fallen temple: broken paving, carved blocks and pieces of column |
+| `bones` | Skulls, ribs and loose bones in the sand |
 
 ### Forest
 

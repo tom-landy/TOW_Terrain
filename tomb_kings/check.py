@@ -1,5 +1,5 @@
-"""Checks the exported STLs: solid, sized, seams matching, printable."""
-import glob, os
+"""Checks the exported STLs: solid, sized, seams matching, printable.  python3 check.py [styles]"""
+import glob, os, sys
 import numpy as np, trimesh
 from sand import *
 from make_bases import OUT, GAP
@@ -16,7 +16,7 @@ def edge(w, axis, hi):
     k = (np.abs(c - (c.max() if hi else c.min())) < .03) & (v[:, 2] > 1)
     q = v[k][:, [1 - axis, 2]]; q = q[np.argsort(q[:, 0])]
     return np.interp(np.linspace(.2, 24.8, 100), q[:, 0], q[:, 1])
-for style in STYLES:
+for style in [s for s in sys.argv[1:] if s in STYLES] or STYLES:
     tiles, bad = {}, []
     for p in sorted(glob.glob(f"{OUT}/bases/{style}/*.stl")):
         m = trimesh.load(p)
@@ -37,7 +37,7 @@ for style in STYLES:
     for q in range(RANKS): swap = max(swap, np.abs(sand_height(g[:1500], q * 25 + .1, style) - sand_height(g[:1500], q * 25 + .1)).max())
     print("%-9s %d bases, faulty %s, width %.2f-%.2f, thickest %.1f, overhang %.1f%%, worst seam %.3f, step against mixed %.2f mm" % (
         style, len(tiles), bad, e[:, 1:].min(), e[:, 1:].max(), e[:, 0].max(), 100 * max(t[1] for t in tiles.values()), max(gap), swap))
-for style in ("mixed",) + GROUND:
+for style in [s for s in sys.argv[1:] if s in STYLES] or ("mixed",) + GROUND:
   tilt = []
   for r in range(RANKS):
       for f in range(FILES):
@@ -46,7 +46,7 @@ for style in ("mixed",) + GROUND:
           c = np.linalg.lstsq(np.c_[X[k], Y[k], np.ones(k.sum())], z[k], rcond=None)[0]
           tilt.append(np.degrees(np.arctan(np.hypot(*c[:2]))))
   print("standing spot tilt, %s: median %.1f, worst %.1f deg" % (style, np.median(tilt), max(tilt)))
-for name, (fn, files, ranks, f0, r0, _h, _s, _d, *more) in FILLERS.items():
+for name, (fn, files, ranks, f0, r0, _h, _s, _d, *more) in ({} if sys.argv[1:] else FILLERS).items():
     fl = trimesh.load(f"{OUT}/{fn}.stl")
     o, a = overhang(fl, 55)
     v = fl.vertices - fl.bounds[0]

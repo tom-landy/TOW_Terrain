@@ -7,9 +7,18 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 const BASE = 25, FILES = 6, RANKS = 5, N = 84, GAP = 0.15;
 const SAND = new T.Color(0xcfa873), STONE = new T.Color(0xd9d0bd);
 const BARE = { track: new T.Color(0x7d5d3f), field: new T.Color(0x6b4a31), street: new T.Color(0x85837d),
-  paving: new T.Color(0xb3a78d), mud: new T.Color(0x8a6a4c), rock: new T.Color(0xa87345), forest: new T.Color(0x5f452c), path: new T.Color(0x6b4e33) }, GRASS = new T.Color(0x6d7a38);
+  paving: new T.Color(0xb3a78d), mud: new T.Color(0x8a6a4c), rock: new T.Color(0xa87345), forest: new T.Color(0x5f452c), path: new T.Color(0x6b4e33),
+  lane: new T.Color(0x7d5d3f), meadow: new T.Color(0x7d5d3f), stream: new T.Color(0x8a7355), farmyard: new T.Color(0x6e5038), flags: new T.Color(0x7d5d3f), burnt: new T.Color(0x4e4a47),
+  ruins: new T.Color(0xc49a64), bones: new T.Color(0xc49a64) }, GRASS = new T.Color(0x6d7a38);
+// Stones, water, straw, slabs, bricks and bones
+const SECOND = { meadow: new T.Color(0x9c9a92), stream: new T.Color(0x587d80), farmyard: new T.Color(0xc2a052), flags: new T.Color(0x9b978c), burnt: new T.Color(0x9c5238), ruins: new T.Color(0xc9bda0), bones: new T.Color(0xe6dcc2) };
 // Sand colour, or the ground where it shows: earth or cobbles, and grass
 const groundAt = (c, d, ground, bare, grass) => c.copy(SAND).lerp(d.copy(ground || SAND).lerp(GRASS, grass / 255), bare / 255);
+const colourAt = (c, d, style, bare, grass, extra) => {
+  groundAt(c, d, BARE[style], 255, grass);
+  if (extra) c.lerp(SECOND[style], extra / 255);
+  return c.lerp(SAND, 1 - bare / 255);
+};
 const BARK = new T.Color(0x82786a), NEEDLES = new T.Color(0x4f6238);
 FILLERS.tree_17.pine = 41;
 FILLERS.tree_25.pine = 38;
@@ -37,7 +46,7 @@ const NAMES = { king: 'Fallen king', scarab: 'Scarab altar', scarab_right: 'Scar
 const THEMES = {
   desert: {
     grounds: [['mixed', 'Mixed sand'], ['straight', 'Straight ripples'], ['crescent', 'Curved ripples'], ['wide', 'Wide waves'], ['smooth', 'Smooth sand'],
-      ['paving', 'Temple paving'], ['mud', 'Dried mud'], ['rock', 'Bare rock']],
+      ['paving', 'Temple paving'], ['mud', 'Dried mud'], ['rock', 'Bare rock'], ['ruins', 'Fallen temple'], ['bones', 'Old bones']],
     first: ['coffins'],
     fillers: [
       ['', 'No filler', 20, 0], ['grave', 'Grave stone', 20, 4], ['grave_turned', 'Grave stone, turned', 20, 4], ['scarab', 'Scarab altar', 20, 4],
@@ -53,7 +62,7 @@ const THEMES = {
       ['palm_14', 'Palm only', 20, 1], ['obelisk_17', 'Small obelisk only', 20, 1], ['fire_21', 'Fire bowl only', 20, 1], ['coffin_25', 'Standing coffin only', 30, 1]],
   },
   empire: {
-    grounds: [['track', 'Dirt track'], ['field', 'Ploughed field'], ['street', 'Town street']],
+    grounds: [['track', 'Dirt track'], ['lane', 'Country lane'], ['meadow', 'Meadow'], ['field', 'Ploughed field'], ['farmyard', 'Farmyard'], ['stream', 'Stream crossing'], ['flags', 'Old stone road'], ['street', 'Town street'], ['burnt', 'Burnt village']],
     first: ['kings_coffin'],
     fillers: [
       ['', 'No filler', 20, 0], ['crossroads', 'Crossroads', 20, 4], ['crossroads_turned', 'Crossroads, turned', 20, 4],
@@ -96,10 +105,10 @@ const get = async u => {
 };
 
 // One closed solid from a grid of heights. Skirts keep their own normals so edges stay crisp.
-function baseGeometry(h, bare, grass, ground) {
+function baseGeometry(h, bare, grass, extra, style) {
   const at = i => GAP / 2 + (BASE - GAP) * i / (N - 1) - BASE / 2;
   const p = [], ix = [], col = [], c = new T.Color(), d = new T.Color();
-  const paint = i => groundAt(c, d, ground, bare[i], grass[i]).toArray(col, col.length);
+  const paint = (i, side) => colourAt(c, d, style, bare[i], grass[i], side ? 0 : extra[i] || 0).toArray(col, col.length);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { p.push(at(i), at(j), h[j * N + i] / 1000); paint(j * N + i); }
   for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) {
     const a = j * N + i;
@@ -114,7 +123,7 @@ function baseGeometry(h, bare, grass, ground) {
     const [a, b] = [ring[k], ring[k + 1]], n = p.length / 3;
     const za = h[a[1] * N + a[0]] / 1000, zb = h[b[1] * N + b[0]] / 1000;
     p.push(at(a[0]), at(a[1]), 0, at(b[0]), at(b[1]), 0, at(b[0]), at(b[1]), zb, at(a[0]), at(a[1]), za);
-    for (const q of [a, b, b, a]) paint(q[1] * N + q[0]);
+    for (const q of [a, b, b, a]) paint(q[1] * N + q[0], true);
     ix.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
   const g = new T.BufferGeometry();
@@ -144,12 +153,12 @@ function fillerGeometry(buf, info) {
   return g;
 }
 
-function trayGeometry(buf, ground) {
+function trayGeometry(buf, style) {
   const [nv, nf] = new Uint32Array(buf, 0, 2), at = 8 + nf * 12;
   const p = Float32Array.from(new Uint16Array(buf, at, nv * 3), v => v / 300);
-  const bare = new Uint8Array(buf, at + nv * 7, nv), grass = new Uint8Array(buf, at + nv * 8, nv);
+  const [extra, bare, grass] = [6, 7, 8].map(k => new Uint8Array(buf, at + nv * k, nv));
   const col = new Float32Array(nv * 3), c = new T.Color(), d = new T.Color();
-  for (let i = 0; i < nv; i++) groundAt(c, d, ground, bare[i], grass[i]).toArray(col, i * 3);
+  for (let i = 0; i < nv; i++) colourAt(c, d, style, bare[i], grass[i], extra[i]).toArray(col, i * 3);
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(p, 3));
   g.setAttribute('color', new T.BufferAttribute(col, 3));
@@ -365,9 +374,9 @@ async function start(on) {
 
   const mat = () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const shapes = {}, carved = {}, trays = {};
-  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), bare: new Uint8Array(b, N * N * 60, N * N * 30), grass: new Uint8Array(b, N * N * 90), ground: BARE[s], g: {} }));
-  const baseShape = (s, n) => s.g[n] ||= baseGeometry(...[s.h, s.bare, s.grass].map(a => a.subarray((n - 1) * N * N, n * N * N)), s.ground);
-  const trayShape = (s, ground) => trays[s] ||= get(`trays/${s}.bin`).then(b => trayGeometry(b, ground));
+  const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), bare: new Uint8Array(b, N * N * 60, N * N * 30), grass: new Uint8Array(b, N * N * 90, N * N * 30), extra: new Uint8Array(b, N * N * 120), style: s, g: {} }));
+  const baseShape = (s, n) => s.g[n] ||= baseGeometry(...[s.h, s.bare, s.grass, s.extra].map(a => a.subarray((n - 1) * N * N, n * N * N)), s.style);
+  const trayShape = s => trays[s] ||= get(`trays/${s}.bin`).then(b => trayGeometry(b, s));
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   // Plain 30 mm people, one to a base, for judging scale.
@@ -428,7 +437,7 @@ async function start(on) {
       return m;
     });
     if (onTray()) {
-      const style = $('sand').value, m = new T.Mesh(await trayShape(style, sand.ground), mat());
+      const style = $('sand').value, m = new T.Mesh(await trayShape(style), mat());
       m.userData = { name: 'the tray', url: `stl/tray/skirmish_tray_${style}.stl`, home: [0, 0] };
       next.push(m);
     }
