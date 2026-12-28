@@ -176,7 +176,7 @@ king or the jackal.
 
 - The rule is within 1" (25.4 mm) of another model. The nearest neighbour is 12 mm away, 12.4 mm at most.
 - Sight is any clear line from the front or sides of a base, with the other bases blocking. `check_tray.py` works it out.
-- Each pocket has 0.5 mm clearance per side, 1 mm overall. Print `test_pocket_base_1.stl` first.
+- Each pocket has 0.5 mm clearance per side at the floor and 0.9 mm at the top, so a base can tip as you lift it by the model. Print `test_pocket_base_1.stl` first.
 - To change a layout, edit `TRAYS` in `make_tray.py`, then run `python3 make_tray.py && python3 check_tray.py`.
 
 Rules: https://tow.whfb.app/unusual-formations/skirmish-formation and https://tow.whfb.app/model-and-unit-facing/line-of-sight

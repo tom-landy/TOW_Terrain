@@ -16,7 +16,9 @@ from make_bases import GAP, OUT, box, digit, heightfield, number, tri
 
 RIM = 3.0
 FLOOR = 1.4
-FIT = 0.5           # clearance on each side of a base, so 1 mm overall. 0.2 was too tight in a real print
+FIT = 0.5           # clearance on each side of a base at the floor. 0.2 was too tight in a real print
+FIT_TOP = 0.9       # and from SLOPE mm up, so a base lifted by its model can tip without wedging
+SLOPE = 4.0
 PUSH_D = 12.0       # hole for pushing a base out from below
 JOIN = 0.12         # clearance between the halves of the spaced tray
 
@@ -63,8 +65,8 @@ def ground(t, X, Y, style):
 
 def pocket(r, f, x0, y0):
     """The hole a base drops into, with its number in the floor."""
-    a = GAP / 2 - FIT
-    cut = box(x0 + a, y0 + a, x0 + BASE - a, y0 + BASE - a, FLOOR, 40)
+    square = lambda fit, z, h: box(x0 + GAP / 2 - fit, y0 + GAP / 2 - fit, x0 + BASE - GAP / 2 + fit, y0 + BASE - GAP / 2 + fit, z, z + h)
+    cut = m3.Manifold.batch_hull([square(FIT, FLOOR, .01), square(FIT_TOP, FLOOR + SLOPE, 40)])
     c = (x0 + BASE / 2, y0 + BASE / 2)
     cut += m3.Manifold.cylinder(10, PUSH_D / 2, quality=64).translate([c[0], c[1], -1])
     s = str(number(r, f))
