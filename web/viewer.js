@@ -159,26 +159,31 @@ function plan() {
 
 const stlOf = (n, sand) => `stl/bases/${sand}/base_${String(n).padStart(2, '0')}.stl`;
 
-// Joins the needed bases into one STL, spaced out on edge ready to print.
-async function makePlate(bases, sand = $('sand').value) {
+// Joins the needed bases into one STL, spaced out on edge ready to print. With a tray, that goes flat in front of them.
+async function makePlate(bases, sand, tray) {
   const need = [...new Set(bases.map(b => b.n))];
-  const files = new Map(await Promise.all(need.map(async n => [n, await get(stlOf(n, sand))])));
-  const total = bases.reduce((s, b) => s + files.get(b.n).byteLength - 84, 0);
+  const [flat, ...got] = await Promise.all([tray && get(trayStl(tray, sand)), ...need.map(n => get(stlOf(n, sand)))]);
+  const files = new Map(need.map((n, i) => [n, got[i]]));
+  const row = tray ? 12 : 8, back = tray ? (tray === 'spaced' ? 2 * TRAYS[tray].depth + 8 : TRAYS[tray].depth) + 21 : 0;
+  const parts = bases.map((b, k) => [files.get(b.n), (k % row) * 15 + (tray ? 6 : 0), Math.floor(k / row) * 32 + back]);
+  if (tray) parts.unshift([flat, 0, 0]);
+  const total = parts.reduce((s, p) => s + p[0].byteLength - 84, 0);
   const out = new Uint8Array(84 + total), view = new DataView(out.buffer);
   view.setUint32(80, total / 50, true);
   let at = 84;
-  bases.forEach((b, k) => {
-    const body = new Uint8Array(files.get(b.n), 84), start = at;
-    out.set(body, at);
-    at += body.length;
-    const move = [(k % 8) * 15, Math.floor(k / 8) * 32];
+  for (const [file, ...move] of parts) {
+    const start = at;
+    out.set(new Uint8Array(file, 84), at);
+    at += file.byteLength - 84;
     for (let t = start; t < at; t += 50) for (let c = 0; c < 3; c++) for (let a = 0; a < 2; a++) {
       const p = t + 12 + c * 12 + a * 4;
       view.setFloat32(p, view.getFloat32(p, true) + move[a], true);
     }
-  });
+  }
   return new Blob([out], { type: 'model/stl' });
 }
+const traySet = (tray, sand) => makePlate(TRAYS[tray].spots.map(s => ({ n: number(s.r, s.f) })), sand, tray);
+const traySetName = (tray, sand) => `skirmish_tray_${tray === '10' ? '' : tray + '_'}${sand}_with_${TRAYS[tray].spots.length}_bases.stl`;
 
 function drawMap(p) {
   const map = $('map');
@@ -197,7 +202,7 @@ function drawMap(p) {
   $('count').textContent = t ? `${TRAY_NAMES[trayKind()]}: ${p.bases.length} models. Each row looks through the gaps in the row in front.` : saved
     ? `Unit of ${p.size}: ${p.bases.length} models, and the ${p.fillers.length > 1 ? 'fillers count' : 'filler counts'} for ${saved}. The shaded numbers are the bases ${p.fillers.length > 1 ? 'they replace' : 'it replaces'}.`
     : `Unit of ${p.size}: ${p.bases.length} bases.`;
-  $('plate').textContent = `Download these ${p.bases.length} bases as one plate`;
+  $('plate').textContent = t ? `Download the tray and its ${p.bases.length} bases` : `Download these ${p.bases.length} bases as one plate`;
 }
 
 function setChoices() {
@@ -268,13 +273,13 @@ function setup(onChange) {
   $('filler').addEventListener('change', () => { matchGround(); change(); });
   $('sand').addEventListener('change', change);
   $('plate').addEventListener('click', async () => {
-    const p = plan(), b = $('plate');
+    const p = plan(), b = $('plate'), sand = $('sand').value, tray = onTray() && trayKind();
     b.disabled = true;
     b.textContent = 'Making the plate...';
     try {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(await makePlate(p.bases));
-      a.download = `plate_${p.bases.length}_bases_${$('sand').value}_${onTray() ? 'skirmish_tray_' + p.size : 'unit_of_' + p.size}${p.fillers.length ? '_with_' + p.fillers.join('_') : ''}.stl`;
+      a.href = URL.createObjectURL(await (tray ? traySet(tray, sand) : makePlate(p.bases, sand)));
+      a.download = tray ? traySetName(tray, sand) : `plate_${p.bases.length}_bases_${sand}_unit_of_${p.size}${p.fillers.length ? '_with_' + p.fillers.join('_') : ''}.stl`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       drawMap(plan());
@@ -286,7 +291,7 @@ function setup(onChange) {
   // the skirmish tray takes bases 1 to 5 and 7 to 11
   const trayPicked = () => {
     $('t-get').href = trayStl($('t-kind').value, $('t-sand').value);
-    $('t-plate').textContent = `Download its ${TRAYS[$('t-kind').value].spots.length} bases as one plate`;
+    $('t-plate').textContent = `Download the tray and its ${TRAYS[$('t-kind').value].spots.length} bases`;
   };
   $('t-kind').addEventListener('change', trayPicked);
   $('t-sand').addEventListener('change', trayPicked);
@@ -303,13 +308,13 @@ function setup(onChange) {
   });
   $('t-plate').hidden = false;
   $('t-plate').addEventListener('click', async () => {
-    const b = $('t-plate'), sand = $('t-sand').value;
+    const b = $('t-plate'), sand = $('t-sand').value, tray = $('t-kind').value;
     b.disabled = true;
     b.textContent = 'Making the plate...';
     try {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(await makePlate(TRAYS[$('t-kind').value].spots.map(s => ({ n: number(s.r, s.f) })), sand));
-      a.download = `plate_${TRAYS[$('t-kind').value].spots.length}_bases_${sand}_skirmish_tray.stl`;
+      a.href = URL.createObjectURL(await traySet(tray, sand));
+      a.download = traySetName(tray, sand);
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       trayPicked();
