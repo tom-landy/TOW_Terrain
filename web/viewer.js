@@ -133,7 +133,7 @@ const trayGeometry = (buf, tray) => toCreasedNormals(solid(buf, 250, tray.width 
 
 // The unit menu's skirmish choices, and what each tray is called
 const TRAY_NAMES = { 10: 'Skirmish tray', spaced: 'Wide skirmish tray', 12: 'Skirmish tray for 12' };
-const trayStl = (kind, sand) => `stl/tray/skirmish_tray_${kind === '10' ? '' : kind + '_'}${sand}.stl`;
+const trayStl = (kind, sand) => `stl/tray/skirmish_tray_${kind === '10' ? '' : kind + '_'}${sand}.stl?v=2`;      // v goes up when the trays change, so nobody gets a saved old one
 const trayKind = () => $('unit').value.split('_')[1];
 const onTray = () => TRAYS[trayKind()];
 
@@ -392,7 +392,7 @@ diffuseColor.rgb *= mix(.76, 1.14, patchy) * mix(.84, 1.12, bumps(vAt * 5.));`);
   const shapes = {}, carved = {}, trays = {};
   const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), rgb: new Uint8Array(b, N * N * 60), g: {} }));
   const baseShape = (s, n) => s.g[n] ||= baseGeometry(s.h.subarray((n - 1) * N * N, n * N * N), s.rgb.subarray((n - 1) * N * N * 3, n * N * N * 3));
-  const trayShape = (k, s) => trays[k + s] ||= get(`trays/${k}_${s}.bin`).then(b => trayGeometry(b, TRAYS[k]));
+  const trayShape = (k, s) => trays[k + s] ||= get(`trays/${k}_${s}.bin?v=2`).then(b => trayGeometry(b, TRAYS[k]));
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   // Plain 30 mm people, one to a base, for judging scale.

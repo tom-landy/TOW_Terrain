@@ -16,7 +16,7 @@ from make_bases import GAP, OUT, box, digit, heightfield, number, tri
 
 RIM = 3.0
 FLOOR = 1.4
-FIT = 0.2           # clearance on each side of a base
+FIT = 0.5           # clearance on each side of a base, so 1 mm overall. 0.2 was too tight in a real print
 PUSH_D = 12.0       # hole for pushing a base out from below
 JOIN = 0.12         # clearance between the halves of the spaced tray
 
