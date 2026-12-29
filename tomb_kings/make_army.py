@@ -1,11 +1,13 @@
-"""The print files for the army display, from the layout in army.py.  python3 make_army.py
+"""The print files for the army display, from the layout in army.py.  python3 make_army.py [wood_elves]
 
-Writes stl/army/: a zip for each tray with its bases, the scenery pieces, a test block, and one zip with everything.
-Ranked blocks sit in one open pocket, single models in sloped ones. Needs preview/army.jpg and army_plan.jpg from army.py.
+Writes stl/army/ (or stl/wood_elves/): a zip for each tray with its bases, the scenery pieces, a test block, and one zip with everything.
+Ranked blocks sit in one open pocket, single models in sloped ones. Needs the picture and the plan from army.py.
 """
 import glob
+import io
 import os
 import shutil
+import sys
 import tempfile
 import zipfile
 from multiprocessing import Pool
@@ -15,7 +17,7 @@ import trimesh
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
 import army
-from make_bases import GAP, box, heightfield, on_edge, plate, tri
+from make_bases import GAP, box, heightfield, man, on_edge, plate, tri
 from make_tray import FIT
 from sand import BASE, _ease
 
@@ -55,6 +57,17 @@ def words(s, size, depth):
 ARROW = m3.Manifold.extrude(m3.CrossSection([[(-1, 2), (-1, -5), (-3.6, -5), (0, -10), (3.6, -5), (1, -5), (1, 2)]]), 1.5).translate([0, 0, -1])
 
 
+def mark(s, w, d):
+    """A base's label and arrow, for its underside."""
+    big = w >= 50
+    return words(s, 9 if big else 6.4, .5).mirror([1, 0, 0]).translate([0, 12 if big else 7.2, 0]) + ARROW
+
+
+def mark_all(marks):
+    """The same for each place a tree covers: (label, x, y)."""
+    return m3.Manifold.batch_boolean([mark(s, BASE, BASE).translate([x, y, 0]) for s, x, y in marks], m3.OpType.Add)
+
+
 def front(s, x, y):
     """The tray's letter and which side is the front, cut into the underside at its front edge."""
     t = words(s + " FRONT", 8, .4).mirror([1, 0, 0])
@@ -68,14 +81,23 @@ def floors(p):
     for s in p[6]:
         a, b, w, d, _ = s
         low.append(surface(a, b, a + w, b + d, .5, s)[2].min())
-    if p[0] in RANKED:
+    if p[0] in army.RANKED:
         low = [min(low)] * len(low)
     z = [max(FLOOR, np.floor((h - THIN) * 5) / 5) for h in low]
     return z
 
 
-RANKED = {b[0] for b in army.BLOCKS}
-label = lambda p, i: p[0] if p[6][i][2] != BASE else p[0] + str((p[7][i] if len(p) > 7 else i) + (p[6][0][2] == BASE))
+def label(p, i):
+    """A place's mark: A1, A2 for models, W1a, W1b for trees, and only the letter for a big base on its own."""
+    sizes = [s[2] for s in p[6]]
+    if p[0][0] == "W":
+        return p[0] + "abcdefghij"[i]
+    if sizes[i] != min(sizes) or len(sizes) == 1:
+        return p[0]
+    return p[0] + str((p[7][i] if len(p) > 7 else i) + (sizes[0] == min(sizes)))
+
+
+edge_on = lambda s: s[2] == s[3] <= 30                 # small square bases print on edge
 
 
 def base(p, i, floor):
@@ -83,29 +105,27 @@ def base(p, i, floor):
     g = GAP / 2
     xs, ys, z = surface(a + g, b + g, a + w - g, b + d - g, .3, s)
     m = heightfield(xs - a - w / 2, ys - b - d / 2, z - floor)
-    big = w != BASE
-    cut = words(label(p, i), 9 if big else 6.4, .5).mirror([1, 0, 0]).translate([0, 12 if big else 7.2, 0]) + ARROW
-    return (m - cut).simplify(.04)
+    return (m - mark(label(p, i), w, d)).simplify(.04)
 
 
 def tray(p, z):
     n, x, y, w, d, _, spots = p[:7]
     m = heightfield(*surface(x + SIDE, y + SIDE, x + w - SIDE, y + d - SIDE, .35)).simplify(.04)
     cut = [front(n, x + w / 2, y + 6.5)]
-    if n in RANKED:
+    if n in army.RANKED:
         a, b = min(s[0] for s in spots), min(s[1] for s in spots)
         a1, b1 = max(s[0] + s[2] for s in spots), max(s[1] + s[3] for s in spots)
         cut.append(box(a - ROOM, b - ROOM, a1 + ROOM, b1 + ROOM, z[0], 60))
     for i, (s, f) in enumerate(zip(spots, z)):
         a, b, sw, sd, _ = s
-        if n not in RANKED:
+        if n not in army.RANKED:
             sq = lambda fit, lo, h: box(a + GAP / 2 - fit, b + GAP / 2 - fit, a + sw - GAP / 2 + fit, b + sd - GAP / 2 + fit, lo, lo + h)
             cut.append(m3.Manifold.batch_hull([sq(FIT, f, .01), sq(FIT_TOP, f + SLOPE, 40)]))
         cx, cy = a + sw / 2, b + sd / 2
         for dy in ((-35, 35) if sd > 90 else (0,)):
             cut.append(m3.Manifold.cylinder(60, PUSH_D / 2, quality=64).translate([cx, cy + dy, -1]))
         # the label is cut into the floor
-        cut.append(words(label(p, i), 5 if sw == BASE else 9, 1.0).translate([cx, cy + (8.5 if sw == BASE else 0), f + .6]))
+        cut.append(words(label(p, i), 5 if sw <= 30 else 9, 1.0).translate([cx, cy + (8.5 if sw <= 30 else 0 if sd > 90 else 15), f + .6]))
     return m - m3.Manifold.batch_boolean(cut, m3.OpType.Add)
 
 
@@ -151,19 +171,34 @@ def build(job):
         plate([on_edge(base(p, k, z[k])) for k in use], 6, f"{out}/test_first/test_bases_A1-3_A7-9.stl")
         return "test block"
     T = tray(p, z)
-    B = [base(p, k, z[k]) for k in range(len(z))]
-    at = [b.translate([s[0] + s[2] / 2, s[1] + s[3] / 2, f + .02]) for b, s, f in zip(B, p[6], z)]
+    woods = {k for t in army.trees(p) for k in t[5]}
+    B = [base(p, k, z[k]) for k in range(len(z)) if k not in woods]
+    stay = [k for k in range(len(z)) if k not in woods]
+    at = [b.translate([s[0] + s[2] / 2, s[1] + s[3] / 2, f + .02]) for b, s, f in ((b, p[6][k], z[k]) for b, k in zip(B, stay))]
+    for k, t in enumerate(army.trees(p)):
+        import army_trees
+        m = army_trees.tree(p, k)
+        for fine in (.08, .075, .085, .07, .09, .06, .05):                  # finer than the layers, and a third smaller
+            s = max(tri(man(m.vertices, m.faces).simplify(fine)).split(only_watertight=False), key=lambda q: len(q.faces))
+            if trimesh.load(io.BytesIO(s.export(file_type="stl")), file_type="stl").is_watertight:       # rounding can fold an edge shut
+                m = s
+                break
+        solid(m, f"{out}/trees/{n}_{label(p, t[5][0])[len(n):]}_{t[0]}.stl")
+        at.append(man(m.vertices, m.faces).translate([t[1], t[2], z[t[5][0]] + .02]))
     hit = max((T ^ b).volume() for b in at)
     twins = max([(at[k] ^ at[j]).volume() for k in range(len(at)) for j in range(k)] or [0])
     assert hit < 1e-3 and twins < 1e-3, (n, hit, twins)
-    t = solid(flat(T), f"{out}/trays/{n}_{who}.stl")
-    small, big = ([b for b, s in zip(B, p[6]) if (s[2] == BASE) == k] for k in (True, False))
+    t = solid(flat(T), f"{out}/trays/{n}_{who or 'woods'}.stl")
+    small, big = ([b for b, i in zip(B, stay) if edge_on(p[6][i]) == k] for k in (True, False))
+    if n not in army.WOODS and woods:                   # for swapping the trees for models
+        plate([on_edge(base(p, k, z[k])) for k in sorted(woods)], 12, f"{out}/bases/{n}_bases_for_tree_places.stl")
     if small:
         plate([on_edge(b) for b in small], 12, f"{out}/bases/{n}_bases.stl")
     if big:
-        solid(row(big), f"{out}/bases/{n}_{'machine' if small else 'chariot'}_base.stl")
-    thick = [b.bounding_box()[5] for b in B]
-    return f"{n} tray {t.extents.round(1)} {t.volume / 1000:.0f} cm3, {len(B)} bases {min(thick):.1f} to {max(thick):.1f} mm thick, floor {min(z):.1f} to {max(z):.1f}"
+        name = "bases" if army.NAME != "army" else "machine_base" if small else "chariot_base"
+        solid(row(big), f"{out}/bases/{n}_{name}.stl", len(big))
+    thick = [b.bounding_box()[5] for b in B] or [0]
+    return f"{n} tray {t.extents.round(1)} {t.volume / 1000:.0f} cm3, {len(B)} bases {min(thick):.1f} to {max(thick):.1f} mm thick, floor {min(z):.1f} to {max(z):.1f}, {len(army.trees(p))} trees"
 
 
 README = """ARMY DISPLAY, 72 x 35 cm. Version 2, thinner bases and trays
@@ -199,21 +234,24 @@ def pack(path, files):
 
 
 if __name__ == "__main__":
+    top, readme = "army_display_v2", README
+    if sys.argv[1:]:
+        top, readme = sys.argv[1] + "_display", army.use(sys.argv[1]).README
     army.check()
-    dest, here = army.HERE + "/stl/army", army.HERE + "/preview/"
+    dest, here = f"{army.HERE}/stl/{army.NAME}", army.HERE + "/preview/"
     os.makedirs(dest, exist_ok=True)
     with tempfile.TemporaryDirectory() as out:
-        for k in ("trays", "bases", "scenery", "test_first"):
+        for k in ("trays", "bases", "scenery", "test_first", "trees"):
             os.makedirs(f"{out}/{k}")
         jobs = [(out, "test", 0)] + [(out, "tray", i) for i in range(len(army.pieces()))] + [(out, "scenery", i) for i in range(len(army.rest()))]
         with Pool() as pool:
             for r in pool.imap_unordered(build, jobs, 1):
                 print(r, flush=True)
-            open(out + "/README.txt", "w").write(README)
-            shutil.copy(here + "army_plan.jpg", out + "/plan.jpg")
-            shutil.copy(here + "army.jpg", out + "/picture.jpg")
+            open(out + "/README.txt", "w").write(readme)
+            shutil.copy(f"{here}{army.NAME}_plan.jpg", out + "/plan.jpg")
+            shutil.copy(f"{here}{army.NAME}.jpg", out + "/picture.jpg")
             every = [(os.path.relpath(f, out), f) for f in glob.glob(out + "/**", recursive=True) if os.path.isfile(f)]
-            packs = [(f"{dest}/army_display.zip", [("army_display_v2/" + n, f) for n, f in every]),
+            packs = [(f"{dest}/{army.NAME}_display.zip", [(top + "/" + n, f) for n, f in every]),
                      (f"{dest}/test_first.zip", [(os.path.basename(n), f) for n, f in every if n.startswith("test_first")])]
             for p in army.pieces():
                 packs.append((f"{dest}/tray_{p[0]}.zip", [(os.path.basename(n), f) for n, f in every if os.path.basename(n).startswith(p[0] + "_")]))

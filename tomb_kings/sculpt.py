@@ -4,6 +4,7 @@ import io
 import trimesh
 import os
 from concurrent.futures import ThreadPoolExecutor
+import manifold3d as m3
 import numpy as np
 from scipy.ndimage import gaussian_filter
 from skimage.measure import marching_cubes
@@ -86,6 +87,13 @@ class Grid:
         x, y = self.xy(x, y)
         return x, y, float(self.surface(np.float64(x), np.float64(y))) + up
 
+    detail = .025
+
+    def marks(self):
+        """Cut into the underside: the numbers of the bases it replaces."""
+        return m3.Manifold.batch_boolean([underside(number(self.rank0 + j, self.file0 + i)).translate([(i + .5) * BASE, (j + .5) * BASE, 0])
+                                          for i in range(self.files) for j in range(self.ranks) if (i, j) not in self.free], m3.OpType.Add)
+
     def mesh(self):
         h = self.surface(*np.broadcast_arrays(self.X[:, :, 0], self.Y[:, :, 0]))
         sand = (self.Z - h[:, :, None].astype(np.float32)) * 0.9
@@ -102,13 +110,8 @@ class Grid:
             solid = solid ^ box(GAP / 2, GAP / 2, self.sx - GAP / 2, self.sy - GAP / 2, 0, 200)
             for i, j in self.free:
                 solid -= box(i * BASE - GAP / 2, j * BASE - GAP / 2, (i + 1) * BASE + GAP / 2, (j + 1) * BASE + GAP / 2, -5, 200)
-            for i in range(self.files):    # numbered with the bases it replaces
-                for j in range(self.ranks):
-                    if (i, j) in self.free:
-                        continue
-                    solid -= underside(number(self.rank0 + j, self.file0 + i)) \
-                        .translate([(i + .5) * BASE, (j + .5) * BASE, 0])
-            parts = tri(solid.simplify(.025)).split(only_watertight=False)
+            solid -= self.marks()
+            parts = tri(solid.simplify(self.detail)).split(only_watertight=False)
             best = max(parts, key=lambda q: len(q.faces))        # drop trapped pores
             # rounding in the STL can fold a tiny edge shut, so read it back to be sure
             back = trimesh.load(io.BytesIO(best.export(file_type="stl")), file_type="stl")

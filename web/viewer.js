@@ -1,7 +1,8 @@
 import * as T from 'three';
 import FILLERS from './fillers.json';
 import TRAYS from './trays.json';
-import ARMY from './army.json';
+import TOMB_KINGS from './army.json';
+import WOOD_ELVES from './wood_elves.json';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
@@ -171,7 +172,14 @@ const trayStl = (kind, sand) => `stl/tray/skirmish_tray_${kind === '10' ? '' : k
 const trayKind = () => $('unit').value.split('_')[1];
 const onTray = () => TRAYS[trayKind()];
 // The army display has its own tab and shares the 3D view. It's drawn at 0.3 of its size so the same lights fit.
-const onArmy = () => document.body.classList.contains('army'), SMALL = 0.3;
+// Each one: its tab and address, its pieces, where its files are, and what to add to a link when the files change.
+const ARMIES = {
+  army: { pieces: TOMB_KINGS, v: '?v=2', title: 'Tomb Kings army display', alt: 'The whole army on its trays' },
+  wood_elves: { pieces: WOOD_ELVES, v: '', title: 'Wood Elf army display', alt: 'The Wood Elf army on its trays in the forest' },
+};
+const TABS = ['units', ...Object.keys(ARMIES)];
+const openTab = () => TABS.find(t => document.body.classList.contains('on-' + t)) || 'units';
+const onArmy = () => openTab() !== 'units', SMALL = 0.3;
 
 // What stands where for the chosen unit: bases still needed, and the fillers.
 function plan() {
@@ -364,18 +372,21 @@ function setup(onChange) {
   // The two tabs. The address says which one is open, so it can be linked to.
   const kept = { units: false, army: true };        // whether the figures are shown, kept for each tab
   const tab = first => {
-    const was = onArmy(), army = location.hash === '#army';
-    if (army === was && !first) return;
-    if (!first) kept[was ? 'army' : 'units'] = $('people').checked;
-    document.body.classList.toggle('army', army);
-    $(army ? 'tab-army' : 'tab-units').setAttribute('aria-current', 'page');
-    $(army ? 'tab-units' : 'tab-army').removeAttribute('aria-current');
+    const was = openTab(), now = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'units', army = ARMIES[now];
+    if (now === was && !first) return;
+    if (!first) kept[was === 'units' ? was : 'army'] = $('people').checked;
+    document.body.classList.toggle('army', !!army);
+    for (const t of TABS) {
+      document.body.classList.toggle('on-' + t, t === now);
+      if (t === now) $('tab-' + t).setAttribute('aria-current', 'page');
+      else $('tab-' + t).removeAttribute('aria-current');
+    }
     $('people').checked = kept[army ? 'army' : 'units'];
     $('spread').value = 0;
     nameSpread();
     const still = stage.querySelector('img');
-    if (still && (army || !first)) Object.assign(still, army ? { src: 'preview/army.jpg', alt: 'The whole army on its trays' } : { src: 'preview/bases_with_filler.jpg', alt: 'A unit of 30 desert bases with the coffins filler in the middle' });
-    document.title = army ? 'Tomb Kings army display' : 'Tomb Kings bases and unit fillers';
+    if (still && (army || !first)) Object.assign(still, army ? { src: `preview/${now}.jpg`, alt: army.alt } : { src: 'preview/bases_with_filler.jpg', alt: 'A unit of 30 desert bases with the coffins filler in the middle' });
+    document.title = army ? army.title : 'Tomb Kings bases and unit fillers';
     if (!first) { scrollTo(0, 0); onChange(); }
   };
   tab(true);
@@ -450,25 +461,31 @@ diffuseColor.rgb *= mix(.76, 1.14, patchy) * mix(.84, 1.12, bumps(vAt * 5.));`);
   const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), rgb: new Uint8Array(b, N * N * 60), g: {} }));
   const baseShape = (s, n) => s.g[n] ||= baseGeometry(s.h.subarray((n - 1) * N * N, n * N * N), s.rgb.subarray((n - 1) * N * N * 3, n * N * N * 3));
   const trayShape = (k, s) => trays[k + s] ||= get(`trays/${k}_${s}.bin?v=3`).then(b => trayGeometry(b, TRAYS[k]));
-  let armyShapes;
-  const armyParts = () => armyShapes ||= Promise.all([get('army.bin?v=2'), get('person_small.bin')]).then(([b, m]) => ({
-    ground: ARMY.map(i => pieceGeometry(b, i)), man: solid(m, 600, 8, 5).scale(SMALL, SMALL, SMALL) })).catch(e => { armyShapes = null; throw e; });
+  const armyShapes = {}, stands = {};
+  // Riders, chariots and so on, for the bigger bases
+  const standIns = async n => Object.fromEntries(await Promise.all([...new Set(ARMIES[n].pieces.flatMap(i => i.big.map(b => b[3])))].map(async k =>
+    [k, stands[k] ||= solid(await get(`stands/${k}.bin`), 480, 50, 65).translate(0, 0, -1).scale(SMALL, SMALL, SMALL)])));
+  const armyParts = n => armyShapes[n] ||= Promise.all([get(`${n}.bin${ARMIES[n].v}`), get('person_small.bin'), standIns(n)]).then(([b, m, big]) => ({
+    big,
+    ground: ARMIES[n].pieces.map(i => pieceGeometry(b, i)), man: solid(m, 600, 8, 5).scale(SMALL, SMALL, SMALL),
+    trees: ARMIES[n].pieces.map(i => (i.trees || []).map(t => solid(b.slice(t.at, t.at + t.size), 600, 0, 0).scale(SMALL, SMALL, SMALL).translate(t.x * SMALL, t.y * SMALL, t.z * SMALL))),
+  })).catch(e => { armyShapes[n] = null; throw e; });
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   // Plain 30 mm people, one to a base, for judging scale.
   const person = await get('person.bin').then(b => solid(b, 600, 8, 5));
   const grey = new T.MeshStandardMaterial({ color: 0x959ba4, roughness: 0.5 });
   let people = [], crowd = null;
-  const slab = new T.BoxGeometry(34, 66, 20).translate(0, 4, 10).scale(SMALL, SMALL, SMALL);      // stands in for a chariot or a catapult
-  const populate = () => {
+    const populate = () => {
     for (const m of people) { scene.remove(m); if (m.isInstancedMesh) m.dispose(); }
     people = [];
     if (onArmy()) {                       // everyone in one go, because there are so many
       if (!$('people').checked || !crowd) return;
-      const at = k => parts.flatMap(m => m.userData.piece[k].map(([x, y, z]) => [m.position.x + x * SMALL, m.position.y + y * SMALL, z * SMALL]));
-      for (const [shape, spots] of [[crowd, at('stands')], [slab, at('big')]]) {
+      const at = k => parts.flatMap(m => m.userData.piece[k].map(([x, y, z, what]) => [m.position.x + x * SMALL, m.position.y + y * SMALL, z * SMALL, what]));
+      const big = at('big');
+      for (const [shape, spots] of [[crowd.man, at('stands')], ...Object.entries(crowd.big).map(([k, g]) => [g, big.filter(b => b[3] === k)])]) {
         const m = new T.InstancedMesh(shape, grey, spots.length);
-        spots.forEach((s, i) => m.setMatrixAt(i, new T.Matrix4().makeTranslation(...s)));
+        spots.forEach(([x, y, z], i) => m.setMatrixAt(i, new T.Matrix4().makeTranslation(x, y, z)));
         m.castShadow = m.receiveShadow = true;
         scene.add(m);
         people.push(m);
@@ -596,7 +613,7 @@ void main() {
     cam.aspect = w / h;
     const tall = !onArmy() && theme() === 'woods' && !onTray();       // leave room for the treetops
     const dir = cam.position.clone().sub(ctl.target);
-    home.set(0, -4, onArmy() ? 2 : tall ? 32 : 12);
+    home.set(0, -4, openTab() === 'wood_elves' ? 9 : onArmy() ? 2 : tall ? 32 : 12);
     if (zoom === 1) ctl.target.copy(home);
     far = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(onArmy() ? 0.8 : 1, 1.5 / cam.aspect) * (1 + $('spread').value / (onArmy() ? 170 : onTray() ? 300 : 125));
     if (aimed !== onArmy()) dir.set(...(onArmy() ? [-0.32, -1, 0.78] : [-0.42, -1, 0.62]));
@@ -697,16 +714,21 @@ void main() {
     place();
   };
   const showArmy = async () => {
-    const mine = ++turn, { ground, man } = await armyParts();
+    const name = openTab(), { pieces, v } = ARMIES[name], mine = ++turn, { ground, man, big, trees } = await armyParts(name);
     if (mine !== turn) return;
-    crowd = man;
-    swap(ARMY.map((i, k) => {
+    crowd = { man, big };
+    swap(pieces.map((i, k) => {
       const m = new T.Mesh(ground[k], mat());
-      m.userData = { name: i.id, piece: i, home: [i.x * SMALL, i.y * SMALL], url: i.who ? `stl/army/tray_${i.id}.zip?v=2` : `stl/army/${i.id}.stl?v=2`,
-        label: i.who ? `Download tray ${i.id} and its bases (${i.who.replaceAll(' + ', ', ')})` : `Download scenery ${i.id}` };
+      m.userData = { name: i.id, piece: i, home: [i.x * SMALL, i.y * SMALL], url: i.id[0] === 'S' ? `stl/${name}/${i.id}.stl${v}` : `stl/${name}/tray_${i.id}.zip${v}`,
+        label: i.who ? `Download tray ${i.id} and its bases (${i.who.replaceAll(' + ', ', ')})` : i.trees ? `Download ${i.id} and its trees` : `Download scenery ${i.id}` };
+      for (const g of trees[k]) {
+        const t = new T.Mesh(g, m.material);
+        t.castShadow = t.receiveShadow = true;
+        m.add(t);
+      }
       return m;
-    }), 'army');
-    document.documentElement.dataset.viewer = 'army';
+    }), name);
+    document.documentElement.dataset.viewer = name;
   };
   const show = async () => {
     if (onArmy()) return showArmy();
@@ -736,7 +758,7 @@ void main() {
   r.domElement.addEventListener('pointerup', e => {
     if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
     const hit = under(e.clientX, e.clientY);
-    pick(hit ? hit.object : null);
+    pick(hit ? parts.find(m => m === hit.object || m === hit.object.parent) : null);
   });
   ctl.addEventListener('change', () => { if (zoom > 1) keepNear(); draw(); });
   $('spread').addEventListener('input', place);

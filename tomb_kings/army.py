@@ -1,8 +1,10 @@
-"""The whole army on one piece of ground, cut into trays.  python3 army.py [plan]  draws the plan, and the picture too unless you say plan.
+"""The whole army on one piece of ground, cut into trays.  python3 army.py [wood_elves] [plan]  draws the plan, and the picture too unless you say plan.
 
 x runs along the front, y from the front (0, the Empire) to the back (sand). Change UNITS and SCENERY when the list
 changes: every piece takes its ground from its place on the map, so the ones you don't touch stay the same.
+Another army has a file of its own like wood_elves.py, and use() switches to it.
 """
+import importlib
 import json
 import os
 import subprocess
@@ -12,12 +14,14 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 import paint
 from person import person
+from stands import stand_in
 from sand import BASE, _ease, _field, _grass, _noise, _pebble, _prints, _stones, _cells, ripple
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIDE, DEEP, EDGE = 721, 354, 4
 UP = 4.35           # lifts the ground so the lowest base and the floor under it just fit
 _SHINGLE = _stones(76, 64, .40, 55)
+NAME, TAG, SHOT = "army", "army", (.05, .16, .95, .8)      # the name of its files, its lists on the page, and how the picture is cropped
 
 # name, front left corner, files, ranks, empty places at the back right, who is in it
 BLOCKS = [("A", 269, 68, 6, 6, 0, "35 spearmen + Necrotect"), ("B", 256.5, 226, 8, 4, 0, "30 archers + High Priest + Priest"),
@@ -27,6 +31,31 @@ SKIRMISH = [("G", 133, 0, "10 skirmishers"), ("H", 381.5, 0, "10 skirmishers")]
 CARS = [("J", 0, 68, "Chariot"), ("K", 68, 68, "Chariot"), ("L", 585, 68, "Chariot"), ("M", 653, 68, "Chariot"),
         ("N", 188.5, 226, "Tomb King"), ("P", 464.5, 226, "Royal Herald")]
 CATS = [("Q", 84.5, 226, "Catapult"), ("R", 532.5, 226, "Catapult")]
+RANKED = {b[0] for b in BLOCKS}                              # these share one open pocket
+
+
+def use(name):
+    """Switches to the army in name.py."""
+    other = importlib.import_module(name)
+    globals().update({k: getattr(other, k) for k in ("NAME", "TAG", "SHOT", "WIDE", "DEEP", "UP", "RANKED", "pieces", "lay", "trees", "WOODS")})
+    other.check()
+    return other
+
+
+WOODS = ()
+
+
+def trees(p):
+    """Trees standing on a tray. The Tomb Kings have none."""
+    return []
+
+
+def stand(s):
+    """What stands on a place: "man", one of the figures in stands.py, or None."""
+    w, d, what = s[2:]
+    if what is False or what == "tree":
+        return None
+    return what if what is not True else "man" if w == BASE else "chariot" if d == 120 else "catapult"
 
 
 def pieces():
@@ -93,10 +122,12 @@ def grid(x0, y0, x1, y1, step, spots=()):
     X, Y = np.meshgrid(x, y)
     z, col, wet = lay(X, Y)
     z = z + UP
-    for a, b, w, d, _ in spots:                                      # flatter where a model stands, and a line round each base
+    for a, b, w, d, what in spots:                                      # flatter where a model stands, and a line round each base
         e = np.maximum(np.abs(X - a - w / 2) - w / 2, np.abs(Y - b - d / 2) - d / 2)
         line = np.abs(e) < step * .8
         z, col = np.where(line, z - 1.6, z), np.where(line[..., None], paint.rgb(paint.RIM) * .25, col)
+        if what == "tree":                                           # its own base covers this
+            z = np.where(e < 0, z - 1.5, z)
     for k in (0, -1):
         z[k], z[:, k] = 0, 0
         col[k], col[:, k], wet[k], wet[:, k] = paint.rgb(paint.RIM), paint.rgb(paint.RIM), 0, 0
@@ -140,7 +171,8 @@ def check():
         for q in P[:i]:
             assert not (p[1] < q[1] + q[3] - .01 and q[1] < p[1] + p[3] - .01 and p[2] < q[2] + q[4] - .01 and q[2] < p[2] + p[4] - .01), p[0] + q[0] + " overlap"
     small = [s for p in P for s in p[6] if s[2] == BASE]
-    print(len(P), "trays,", sum(s[4] for s in small), "models on 25 mm bases,", sum(not s[4] for s in small), "spare places,", len(rest()), "scenery pieces")
+    print(len(P), "trays,", sum(stand(s) == "man" for s in small), "models on 25 mm bases,", sum(s[4] is False for s in small), "spare places,", len(rest()), "scenery pieces")
+    return P
 
 
 def plan(path):
@@ -159,8 +191,11 @@ def plan(path):
     for n, x, y, w, e, who, spots in pieces():
         d.rectangle(box(x, y, w, e), fill=(20, 24, 34, 40), outline=(255, 255, 255, 255), width=5)
         for a, b, sw, sd, full in spots:
-            d.rectangle(box(a + .6, b + .6, sw - 1.2, sd - 1.2), fill=(20, 24, 34, 70) if full else (240, 190, 90, 150), outline=(255, 255, 255, 120), width=1)
+            d.rectangle(box(a + .6, b + .6, sw - 1.2, sd - 1.2), fill=(70, 120, 50, 190) if full == "tree" else (20, 24, 34, 70) if full else (240, 190, 90, 150), outline=(255, 255, 255, 120), width=1)
         lines, t = [n], ""
+        if not who:                                                  # woods
+            d.text(((x + 5) * s, (DEEP - y - 4) * s), n, font=font(30), fill="white", anchor="ls", stroke_width=4, stroke_fill=(20, 24, 34))
+            continue
         for word in who.split():
             if d.textlength(t + " " + word, font=font(22)) > w * s - 24:
                 lines.append(t.strip())
@@ -174,24 +209,22 @@ def plan(path):
     im.save(path)
 
 
-def block(x, y, w, d, h, z):
-    """A plain rounded slab, standing in for a chariot or a machine."""
-    import trimesh
-    m = trimesh.creation.box((w, d, h)).subdivide().subdivide()
-    return dict(v=np.asarray(m.vertices) + [x, y, z + h / 2], f=np.asarray(m.faces), kind="figure")
-
-
 def picture(out, w=2400, step=.45):
     body, parts = person(.3), []
-    for n, x, y, pw, pd, _, spots in pieces():
+    for p in pieces():
+        n, x, y, pw, pd, _, spots = p
         parts.append(grid(x, y, x + pw, y + pd, step, spots))
-        for a, b, sw, sd, full in spots:
-            cx, cy = a + sw / 2, b + sd / 2
+        for s in spots:
+            cx, cy, what = s[0] + s[2] / 2, s[1] + s[3] / 2, stand(s)
             z = float(lay(np.array([[cx]]), np.array([[cy]]))[0][0, 0]) + UP - .2
-            if sw == BASE and full:
+            if what == "man":
                 parts.append(dict(v=body.vertices + [cx, cy, z], f=body.faces, kind="figure"))
-            elif sw != BASE:
-                parts.append(block(cx, cy + 8, 34, sd * .55, 20, z))
+            elif what:
+                m = stand_in(what)
+                parts.append(dict(v=m.vertices + [cx, cy, z], f=m.faces, kind="figure"))
+        if trees(p):
+            import army_trees
+            parts += [army_trees.painted(p, k) for k in range(len(trees(p)))]
     parts += [grid(*r, step) for r in rest()]
     with tempfile.TemporaryDirectory() as tmp:
         names = [f"{tmp}/{i}.npz" for i in range(len(parts))]
@@ -209,12 +242,16 @@ def save(im, name):
 
 
 if __name__ == "__main__":
+    sys.modules["army"] = sys.modules[__name__]
+    for a in sys.argv[1:]:
+        if a != "plan":
+            use(a)
     check()
     with tempfile.TemporaryDirectory() as tmp:
         plan(tmp + "/plan.png")
-        save(Image.open(tmp + "/plan.png"), "army_plan")
+        save(Image.open(tmp + "/plan.png"), NAME + "_plan")
         if "plan" not in sys.argv:
             picture(tmp + "/army.png", 2700)
             im = Image.open(tmp + "/army.png")
             w, h = im.size
-            save(im.crop((int(.05 * w), int(.16 * h), int(.95 * w), int(.8 * h))), "army")
+            save(im.crop(tuple(int(a * b) for a, b in zip(SHOT, (w, h, w, h)))), NAME)

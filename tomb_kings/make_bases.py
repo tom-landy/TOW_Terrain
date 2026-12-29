@@ -94,12 +94,13 @@ def on_edge(m):
 def plate(ms, cols, path, gap=7.0):
     out, y = [], 0
     for i in range(0, len(ms), cols):
-        x = 0
+        x, deep = 0, BASE
         for m in ms[i:i + cols]:
             b = m.bounding_box()
             out.append(m.translate([x - b[0], y - b[1], 0]))
             x += b[3] - b[0] + gap
-        y += BASE + gap
+            deep = max(deep, b[4] - b[1])
+        y += deep + gap
     trimesh.util.concatenate([tri(m) for m in out]).export(path)
 
 

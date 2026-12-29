@@ -206,9 +206,21 @@ constants at the top of `sand.py` (dune height, ripple depth, tilt) or
 
 ## Army display
 
-`army.py` holds the layout of the 72 x 35 cm army display: where each unit goes and what the ground looks like.
+`army.py` holds the layout of the 72 x 35 cm Tomb Kings display: where each unit goes and what the ground looks like.
 Change the lists at the top when the army changes, then run these in order:
 
 1. `python3 army.py` draws `preview/army.jpg` and `preview/army_plan.jpg` (needs Blender, see Pictures).
 2. `python3 make_army.py` writes the zips and scenery in `stl/army/`, and checks that every base fits its tray.
 3. `python3 ../web/army_data.py` updates the 3D view and the download list on the site. Rebuild `viewer.js` afterwards.
+
+### Wood Elves
+
+`wood_elves.py` is the same thing for a Wood Elf army: the list and its points, the layout, the ground and where the trees go.
+Add its name to each step:
+
+1. `python3 army.py wood_elves`
+2. `python3 make_army.py wood_elves` writes `stl/wood_elves/`.
+3. `python3 ../web/army_data.py wood_elves`
+
+`army_trees.py` sculpts the trees. The first run takes a few minutes and needs about 5 GB of memory. After that they're kept in `.trees/`.
+To add another army, copy `wood_elves.py`, then add its tab to `site/index.html` and `web/viewer.js`.

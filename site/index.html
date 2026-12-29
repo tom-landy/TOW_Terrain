@@ -87,7 +87,8 @@ nav{display:flex;gap:4px;margin:0 0 22px;border-bottom:1px solid #5b6f8f}
 nav a{color:var(--text);text-decoration:none;padding:10px 18px;border:1px solid transparent;border-bottom:0;border-radius:6px 6px 0 0;min-height:44px}
 nav a:not([aria-current]):hover{background:rgba(16,26,44,.5)}
 nav [aria-current]{background:var(--sand);color:#1d1406;font-weight:600}
-body.army .units,body:not(.army) .army{display:none!important}
+body.army .units,body:not(.army) .army,body:not(.on-army) .tk,body:not(.on-wood_elves) .we{display:none!important}
+.list{border-collapse:collapse;width:100%;max-width:640px;margin:0 0 14px}.list th,.list td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid rgba(91,111,143,.45);vertical-align:top}.list td:last-child,.list th:last-child{text-align:right;padding-right:0;font-variant-numeric:tabular-nums}.list tfoot td{font-weight:600}
 .wide{display:block;margin:0 0 14px;cursor:zoom-in}
 .wide img{width:100%;height:auto;border-radius:6px;display:block}
 @media(max-width:560px){nav a{padding:10px 12px}#pick{margin-left:0;width:100%}.files li{grid-template-columns:1fr}.files .btn{text-align:center;margin-top:8px}.theme{flex-wrap:wrap}.theme legend{float:none;width:100%;margin-bottom:6px}.theme span{padding:8px 11px}#found{margin-left:0;width:100%}#stage{height:44vh}}
@@ -97,9 +98,10 @@ body.army .units,body:not(.army) .army{display:none!important}
 </style>
 <header>
   <div class="wrap">
-    <nav aria-label="Sections"><a href="#units" id="tab-units" aria-current="page">Bases and fillers</a><a href="#army" id="tab-army">Army display</a></nav>
+    <nav aria-label="Sections"><a href="#units" id="tab-units" aria-current="page">Bases and fillers</a><a href="#army" id="tab-army">Tomb Kings army</a><a href="#wood_elves" id="tab-wood_elves">Wood Elf army</a></nav>
     <h1 class="units">Tomb Kings bases and unit fillers</h1>
-    <h1 class="army">Army display</h1>
+    <h1 class="tk">Tomb Kings army display</h1>
+    <h1 class="we">Wood Elf army display</h1>
     <div id="stage"><img src="preview/bases_with_filler.jpg" alt="A unit of 30 desert bases with the coffins filler in the middle"><div id="zoom" class="view3d" role="group" aria-label="Zoom" hidden><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out" disabled>−</button><button id="zoom-fit" type="button" disabled>Fit</button></div></div>
   </div>
 </header>
@@ -119,11 +121,11 @@ body.army .units,body:not(.army) .army{display:none!important}
   </div>
 </div>
 <main class="wrap">
-<div class="army">
+<div class="tk">
   <section>
     <h2>The whole display</h2>
-    <p>16 unit trays and 8 bits of scenery make a 72 x 35 cm display. It has sand at the back, Empire farmland at the front and a river between them. The grey blocks are where the chariots and catapults go.</p>
-    <a class="big wide" href="preview/army.jpg?v=2"><img src="preview/small/army.jpg?v=2" srcset="preview/small/army.jpg?v=2 900w, preview/army.jpg?v=2 2400w" sizes="(max-width: 1080px) 94vw, 1040px" alt="The whole army on its trays, with sand at the back, a river across the middle and fields at the front" loading="lazy" width="2400" height="1067"></a>
+    <p>16 unit trays and 8 bits of scenery make a 72 x 35 cm display. It has sand at the back, Empire farmland at the front and a river between them. The grey figures only show where the models go.</p>
+    <a class="big wide" href="preview/army.jpg?v=3"><img src="preview/small/army.jpg?v=3" srcset="preview/small/army.jpg?v=3 900w, preview/army.jpg?v=3 2400w" sizes="(max-width: 1080px) 94vw, 1040px" alt="The whole army on its trays, with sand at the back, a river across the middle and fields at the front" loading="lazy" width="2400" height="1067"></a>
     <div class="acts">
       <a class="btn" download href="stl/army/army_display.zip?v=2">Download everything (zip, 35 MB)</a>
       <a class="btn quiet" download href="stl/army/test_first.zip?v=2">Download the test pieces</a>
@@ -183,6 +185,100 @@ body.army .units,body:not(.army) .army{display:none!important}
       <div><h3>Trays, scenery and 60 mm bases</h3><p>Print them flat. Everything fits a 220 x 220 mm bed and nothing needs supports.</p></div>
       <div><h3>Lifting models out</h3><p>There's 3 mm of spare room in the ranked trays and about 1 mm around single models, so you should be able to lift a base out by its model.</p></div>
       <div><h3>If the list changes</h3><p>You only need to print a new tray for that unit, and maybe the scenery next to it. The other pieces stay the same.</p></div>
+    </div>
+  </section>
+</div>
+<div class="we">
+  <section>
+    <h2>The whole display</h2>
+    <p>10 unit trays, 10 pieces of woodland and a stream make a 66 x 28 cm display. There are 37 trees and stones, and each one is a separate print on its own base. The grey figures only show where the models go.</p>
+    <a class="big wide" href="preview/wood_elves.jpg"><img src="preview/small/wood_elves.jpg" srcset="preview/small/wood_elves.jpg 900w, preview/wood_elves.jpg 2400w" sizes="(max-width: 1080px) 94vw, 1040px" alt="The Wood Elf army on its trays, with trees between the units, a stream down the middle and standing stones at the back" loading="lazy" width="2400" height="1187"></a>
+    <div class="acts">
+      <a class="btn" download href="stl/wood_elves/wood_elves_display.zip">Download everything (zip, 84 MB)</a>
+      <a class="btn quiet" download href="stl/wood_elves/test_first.zip">Download the test pieces</a>
+    </div>
+    <p style="margin-top:14px"><b>Print the test pieces first.</b> None of this has been test printed yet. You get a small 3 x 2 tray and six bases. Put the bases in, then lift one out by its model. Keep the six bases, because they go in tray A. Print W2 as well, because it's the smallest tray with a tree.</p>
+  </section>
+  <section>
+    <h2>Army list</h2>
+    <p>This is a starting list for 2,000 points. It uses every model in the Battle March box. There are no magic items in it, so drop something if you want some.</p>
+    <table class="list">
+      <thead><tr><th></th><th>Unit</th><th>Points</th></tr></thead>
+      <tbody>
+        <tr><td>Characters</td><td>Araloth, Lord of Talsyn</td><td>150</td></tr>
+        <tr><td></td><td>Spellweaver, level 4</td><td>185</td></tr>
+        <tr><td></td><td>Glade Captain, battle standard and shield</td><td>97</td></tr>
+        <tr><td>Core</td><td>28 Eternal Guard, shields, Drilled, full command</td><td>407</td></tr>
+        <tr><td></td><td>11 Glade Guard, hagbane tips, champion</td><td>138</td></tr>
+        <tr><td></td><td>10 Glade Guard, hagbane tips, champion</td><td>126</td></tr>
+        <tr><td></td><td>10 Dryads, champion</td><td>135</td></tr>
+        <tr><td></td><td>4 Glade Riders, champion</td><td>74</td></tr>
+        <tr><td>Special</td><td>5 Sisters of the Thorn, champion</td><td>118</td></tr>
+        <tr><td></td><td>8 Wardancers, champion</td><td>134</td></tr>
+        <tr><td></td><td>3 Tree Kin, champion</td><td>160</td></tr>
+        <tr><td>Rare</td><td>Treeman</td><td>215</td></tr>
+        <tr><td></td><td>Great Eagle</td><td>60</td></tr>
+      </tbody>
+      <tfoot><tr><td></td><td>Total</td><td>1,999</td></tr></tfoot>
+    </table>
+    <p><b>From the box:</b> Araloth, 10 Eternal Guard, 8 Glade Guard, 5 Sisters of the Thorn and 4 Glade Riders.</p>
+    <p><b>Still to get:</b> 6 Eternal Guard, 13 Glade Guard, 10 Dryads, 8 Wardancers, 3 Tree Kin, a Treeman, a Great Eagle, a Spellweaver and a Glade Captain. Without the trees in tray A it's 18 Eternal Guard.</p>
+    <p>Points and base sizes are from the <a href="https://tow.whfb.app/army/wood-elf-realms">online rules index</a>. Check them against your own books before a game.</p>
+  </section>
+  <section>
+    <h2>Where each tray goes</h2>
+    <a class="big wide" href="preview/wood_elves_plan.jpg"><img src="preview/small/wood_elves_plan.jpg" srcset="preview/small/wood_elves_plan.jpg 900w, preview/wood_elves_plan.jpg 1980w" sizes="(max-width: 1080px) 94vw, 1040px" alt="Plan of the Wood Elf display from above, with every tray lettered" loading="lazy" width="1980" height="852"></a>
+    <p>The front of the display is at the bottom. The green squares are trees.</p>
+  </section>
+  <section>
+    <h2>Trees in the Eternal Guard</h2>
+    <p>Tray A holds 30. A hollow oak, a fallen tree, a pine and a birch take the place of 12 Eternal Guard, so you need 16 of them plus Araloth and the Glade Captain. The first two ranks are all models. Plain bases for those 12 places are in the download too, so you can swap the trees for models later. If you play with the trees in, tell your opponent how many models they count as.</p>
+  </section>
+  <section>
+    <h2>Unit trays</h2>
+    <p>Each download has the tray and all its bases. Every base has its tray letter and number underneath, and its place in the tray has the same number. The arrow under each base points to the front. The trays say FRONT underneath, on the front edge.</p>
+    <ul class="files">
+<!-- wood elf trays -->
+      <li><div><b>A: 28 Eternal Guard, Araloth, Glade Captain</b><span>6 wide and 5 deep, with trees in place of 12 models. 158 x 133 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_A.zip">Download A</a></li>
+      <li><div><b>B: 11 Glade Guard, Spellweaver</b><span>6 wide and 2 deep. 158 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_B.zip">Download B</a></li>
+      <li><div><b>C: 10 Glade Guard</b><span>5 wide and 2 deep. 133 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_C.zip">Download C</a></li>
+      <li><div><b>D: 10 Dryads</b><span>5 wide and 2 deep, spaced out. 30 mm bases. 216 x 75 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_D.zip">Download D</a></li>
+      <li><div><b>E: 8 Wardancers</b><span>4 wide and 2 deep, spaced out. 167.5 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_E.zip">Download E</a></li>
+      <li><div><b>F: 3 Tree Kin</b><span>3 wide. 50 mm bases. 158 x 58 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_F.zip">Download F</a></li>
+      <li><div><b>G: Treeman</b><span>One 50 x 75 mm base. 58 x 83 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_G.zip">Download G</a></li>
+      <li><div><b>H: Great Eagle</b><span>One 50 mm base. 58 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_H.zip">Download H</a></li>
+      <li><div><b>J: 5 Sisters of the Thorn</b><span>5 wide. 30 x 60 mm bases. 158 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_J.zip">Download J</a></li>
+      <li><div><b>K: 4 Glade Riders</b><span>4 wide, spaced out. 30 x 60 mm bases. 168 x 65 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_K.zip">Download K</a></li>
+<!-- end -->
+    </ul>
+  </section>
+  <section>
+    <h2>Woods and stream</h2>
+    <p>These go between the unit trays. Each download has the tray and its trees.</p>
+    <ul class="files">
+<!-- wood elf scenery -->
+      <li><div><b>W1</b><span>Leafy, oak. 48.5 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W1.zip">Download W1</a></li>
+      <li><div><b>W2</b><span>Young pine. 35 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W2.zip">Download W2</a></li>
+      <li><div><b>W3</b><span>Dead trunk, leafy, birch. 83 x 68 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W3.zip">Download W3</a></li>
+      <li><div><b>W4</b><span>Leafy, pine, oak. 35 x 133 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W4.zip">Download W4</a></li>
+      <li><div><b>W5</b><span>Twisted, young pine. 58 x 58 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W5.zip">Download W5</a></li>
+      <li><div><b>W6</b><span>Pine, leafy. 48 x 65 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W6.zip">Download W6</a></li>
+      <li><div><b>W7</b><span>Pine, leafy, oak, young pine, dead trunk. 110 x 83 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W7.zip">Download W7</a></li>
+      <li><div><b>W8</b><span>Pine, birch, standing stones, leafy, twisted. 192 x 83 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W8.zip">Download W8</a></li>
+      <li><div><b>W9</b><span>Hollow oak, pine, leafy, young pine, pine, birch. 190 x 83 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W9.zip">Download W9</a></li>
+      <li><div><b>W10</b><span>Oak, pine, leafy, young pine. 110 x 83 mm.</span></div><a class="btn" download href="stl/wood_elves/tray_W10.zip">Download W10</a></li>
+      <li><div><b>S1</b><span>The stream. 35 x 201 mm.</span></div><a class="btn" download href="stl/wood_elves/S1.stl">Download S1</a></li>
+<!-- end -->
+    </ul>
+  </section>
+  <section>
+    <h2>Printing the display</h2>
+    <div class="two">
+      <div><h3>Trees</h3><p>Print them upright at 0.12 mm layers with a brim, one or two at a time. They don't need supports. The branches are thin, so print those slowly.</p></div>
+      <div><h3>Square 25 mm and 30 mm bases</h3><p>Print them on edge, the way they load, with a 5 mm brim. There are no magnet holes.</p></div>
+      <div><h3>Trays, stream and bigger bases</h3><p>Print them flat. Everything fits a 220 x 220 mm bed and nothing needs supports.</p></div>
+      <div><h3>Lifting models out</h3><p>There's 3 mm of spare room in the ranked trays and about 1 mm around single models and trees. No tree is wider than its own base, so they don't hang over the models next to them.</p></div>
+      <div><h3>If the list changes</h3><p>You only need to print a new tray for that unit, and maybe the woods next to it.</p></div>
     </div>
   </section>
 </div>
