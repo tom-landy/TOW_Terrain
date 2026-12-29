@@ -451,7 +451,7 @@ diffuseColor.rgb *= mix(.76, 1.14, patchy) * mix(.84, 1.12, bumps(vAt * 5.));`);
   const baseShape = (s, n) => s.g[n] ||= baseGeometry(s.h.subarray((n - 1) * N * N, n * N * N), s.rgb.subarray((n - 1) * N * N * 3, n * N * N * 3));
   const trayShape = (k, s) => trays[k + s] ||= get(`trays/${k}_${s}.bin?v=3`).then(b => trayGeometry(b, TRAYS[k]));
   let armyShapes;
-  const armyParts = () => armyShapes ||= Promise.all([get('army.bin'), get('person_small.bin')]).then(([b, m]) => ({
+  const armyParts = () => armyShapes ||= Promise.all([get('army.bin?v=2'), get('person_small.bin')]).then(([b, m]) => ({
     ground: ARMY.map(i => pieceGeometry(b, i)), man: solid(m, 600, 8, 5).scale(SMALL, SMALL, SMALL) })).catch(e => { armyShapes = null; throw e; });
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
@@ -702,7 +702,7 @@ void main() {
     crowd = man;
     swap(ARMY.map((i, k) => {
       const m = new T.Mesh(ground[k], mat());
-      m.userData = { name: i.id, piece: i, home: [i.x * SMALL, i.y * SMALL], url: i.who ? `stl/army/tray_${i.id}.zip` : `stl/army/${i.id}.stl`,
+      m.userData = { name: i.id, piece: i, home: [i.x * SMALL, i.y * SMALL], url: i.who ? `stl/army/tray_${i.id}.zip?v=2` : `stl/army/${i.id}.stl?v=2`,
         label: i.who ? `Download tray ${i.id} and its bases (${i.who.replaceAll(' + ', ', ')})` : `Download scenery ${i.id}` };
       return m;
     }), 'army');

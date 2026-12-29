@@ -26,7 +26,7 @@ def piece(job):
     fx, fy = ((np.arange(-pad, (n - 1) * FINE + pad + 1)) * (k - .2) / (n - 1) / FINE + a + .1 for n, k, a in ((nx, w, x), (ny, d, y)))
     X, Y = np.meshgrid(fx, fy)
     z, col, _ = army.lay(X, Y)
-    z = z + make_army.UP
+    z = z + army.UP
     low = z - gaussian_filter(z, .9 * FINE / STEP)
     col = wash(col, np.clip(-low / .55 - .1, 0, .75), np.clip(low / .5 - .15, 0, 1))
     cut = (slice(pad, -pad, FINE),) * 2
@@ -45,7 +45,7 @@ def piece(job):
             line = np.abs(e) <= STEP * .51
             z, col = np.where(line, z - .8, z), np.where(line[..., None], paint.rgb(paint.RIM) * .4, col)
             c = np.array([[a + w1 / 2]]), np.array([[b + d1 / 2]])
-            at = [round(float(k), 2) for k in (c[0][0, 0] - x - w / 2, c[1][0, 0] - y - d / 2, army.lay(*c)[0][0, 0] + make_army.UP - .2)]
+            at = [round(float(k), 2) for k in (c[0][0, 0] - x - w / 2, c[1][0, 0] - y - d / 2, army.lay(*c)[0][0, 0] + army.UP - .2)]
             if w1 != BASE:
                 big.append(at)
             elif full:
@@ -64,8 +64,8 @@ def lists():
         block = next((b for b in army.BLOCKS if b[0] == p[0]), None)
         says = f"{block[3]} wide and {block[4]} deep" if block else "5 wide and 2 deep, spaced out" if small == 10 else "One 60 x 120 mm base" if not small else f"One 60 x 100 mm base and {small} crew"
         trays.append(li(f"{p[0]}: {p[5].replace(' + ', ', ')}", f"{says}. {mm(p[3])} x {mm(p[4])} mm." + (f" {spare} spare places." if spare else ""),
-                        f"stl/army/tray_{p[0]}.zip", f"Download {p[0]}"))
-    rest = [li(f"S{i}", f"{mm(r[2] - r[0])} x {mm(r[3] - r[1])} mm.", f"stl/army/S{i}.stl", f"Download S{i}") for i, r in enumerate(army.rest(), 1)]
+                        f"stl/army/tray_{p[0]}.zip?v=2", f"Download {p[0]}"))
+    rest = [li(f"S{i}", f"{mm(r[2] - r[0])} x {mm(r[3] - r[1])} mm.", f"stl/army/S{i}.stl?v=2", f"Download S{i}") for i, r in enumerate(army.rest(), 1)]
     return trays, rest
 
 

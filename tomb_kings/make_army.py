@@ -15,19 +15,21 @@ import trimesh
 from matplotlib.font_manager import FontProperties
 from matplotlib.textpath import TextPath
 import army
-from make_bases import GAP, MAGNET_D, MAGNET_H, box, heightfield, on_edge, plate, tri
-from make_tray import FIT, FIT_TOP, FLOOR, PUSH_D, SLOPE
+from make_bases import GAP, box, heightfield, on_edge, plate, tri
+from make_tray import FIT
 from sand import BASE, _ease
 
-UP = 4.0            # how much the ground is lifted, so there is room for a base and a floor under the river
-THIN = 3.2          # thinnest base
+FLOOR = 1.2         # thinnest tray floor
+THIN = 1.5          # thinnest base. No magnet holes, they would need another 2 mm
+FIT_TOP, SLOPE = .65, 1.5      # low pockets need less room at the top than the skirmish trays
+PUSH_D = 8.0        # smaller holes than the skirmish trays, to keep a thin floor stiff
 ROOM = 1.5          # spare on each side of a ranked block, so 3 mm across it
 SIDE = .1           # taken off each side of a piece so they push together
 FONT = FontProperties(family="DejaVu Sans", weight="bold")
 
 
 def ground(X, Y, spot=None):
-    z = army.lay(X, Y)[0] + UP
+    z = army.lay(X, Y)[0] + army.UP
     if spot:                                            # flatter in the middle, where the model stands
         a, b, w, d, _ = spot
         cx, cy = a + w / 2, b + d / 2
@@ -49,7 +51,15 @@ def words(s, size, depth):
     return m3.Manifold.extrude(c.translate([-(a + a1) / 2, -(b + b1) / 2]), depth + 1).translate([0, 0, -1])
 
 
-ARROW = m3.Manifold.extrude(m3.CrossSection([[(-2.2, -7), (0, -10), (2.2, -7)]]), 1.5).translate([0, 0, -1])
+# points to the front, for the underside. 12 mm long, its tip 10 mm in front of the middle
+ARROW = m3.Manifold.extrude(m3.CrossSection([[(-1, 2), (-1, -5), (-3.6, -5), (0, -10), (3.6, -5), (1, -5), (1, 2)]]), 1.5).translate([0, 0, -1])
+
+
+def front(s, x, y):
+    """The tray's letter and which side is the front, cut into the underside at its front edge."""
+    t = words(s + " FRONT", 8, .4).mirror([1, 0, 0])
+    w = t.bounding_box()[3] + 7
+    return m3.Manifold.batch_boolean([t] + [ARROW.scale([.75, .75, .8]).translate([k * w, 3, 0]) for k in (-1, 1)], m3.OpType.Add).translate([x, y, 0])
 
 
 def floors(p):
@@ -75,15 +85,13 @@ def base(p, i, floor):
     m = heightfield(xs - a - w / 2, ys - b - d / 2, z - floor)
     big = w != BASE
     cut = words(label(p, i), 9 if big else 6.4, .5).mirror([1, 0, 0]).translate([0, 12 if big else 7.2, 0]) + ARROW
-    if not big:
-        cut += m3.Manifold.cylinder(MAGNET_H + 1, MAGNET_D / 2, quality=48).translate([0, 0, -1])
     return (m - cut).simplify(.04)
 
 
 def tray(p, z):
     n, x, y, w, d, _, spots = p[:7]
     m = heightfield(*surface(x + SIDE, y + SIDE, x + w - SIDE, y + d - SIDE, .35)).simplify(.04)
-    cut = []
+    cut = [front(n, x + w / 2, y + 6.5)]
     if n in RANKED:
         a, b = min(s[0] for s in spots), min(s[1] for s in spots)
         a1, b1 = max(s[0] + s[2] for s in spots), max(s[1] + s[3] for s in spots)
@@ -97,13 +105,14 @@ def tray(p, z):
         for dy in ((-35, 35) if sd > 90 else (0,)):
             cut.append(m3.Manifold.cylinder(60, PUSH_D / 2, quality=64).translate([cx, cy + dy, -1]))
         # the label is cut into the floor
-        cut.append(words(label(p, i), 5 if sw == BASE else 9, 1.0).translate([cx, cy - (9 if sw == BASE else 0), f + .6]))
+        cut.append(words(label(p, i), 5 if sw == BASE else 9, 1.0).translate([cx, cy + (8.5 if sw == BASE else 0), f + .6]))
     return m - m3.Manifold.batch_boolean(cut, m3.OpType.Add)
 
 
 def scenery(i, r):
     m = heightfield(*surface(r[0] + SIDE, r[1] + SIDE, r[2] - SIDE, r[3] - SIDE, .35)).simplify(.04)
-    return m - words(f"S{i}", 11, .6).mirror([1, 0, 0]).translate([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0])
+    cut = words(f"S{i}", 11, .6).mirror([1, 0, 0]) + ARROW.translate([-15, 4, 0]) + ARROW.translate([15, 4, 0])
+    return m - cut.translate([(r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0])
 
 
 def flat(m):
@@ -157,7 +166,9 @@ def build(job):
     return f"{n} tray {t.extents.round(1)} {t.volume / 1000:.0f} cm3, {len(B)} bases {min(thick):.1f} to {max(thick):.1f} mm thick, floor {min(z):.1f} to {max(z):.1f}"
 
 
-README = """ARMY DISPLAY, 72 x 35 cm
+README = """ARMY DISPLAY, 72 x 35 cm. Version 2, thinner bases and trays
+
+Version 1 bases don't fit version 2 trays, so don't mix them.
 
 plan.jpg shows where every tray goes. The front of the display is the bottom of the plan.
 
@@ -166,14 +177,14 @@ PRINT THIS FIRST: test_first/
   The bases are real ones from tray A, so keep them. The small tray is only for the test.
 
 trays/     one for each unit, A to R. Print flat.
-bases/     the bases for each tray. The 25 mm ones stand on edge: print them that way, with a brim.
+bases/     the bases for each tray. The 25 mm ones stand on edge: print them that way, with a 5 mm brim.
            The 60 x 120 mm ones print flat.
 scenery/   S1 to S8. They only fill the gaps in the display, so leave them off the table in a game.
 
 Everything fits a 220 x 220 mm bed. No supports.
 
 Each 25 mm base has its tray letter and number underneath, and so does its place in the tray. The arrow
-under a base points to the front. The hole underneath is for a 5 x 2 mm magnet.
+under a base points to the front of the tray. Each tray says FRONT underneath, along its front edge. There are no magnet holes, because the bases are too thin for them.
 Number 1 is front left. Count to the right, then go back a row.
 Trays C and D have spare places at the back right (C23 and C24, D17 to D20) for unit fillers later.
 """
@@ -201,7 +212,7 @@ if __name__ == "__main__":
             shutil.copy(here + "army_plan.jpg", out + "/plan.jpg")
             shutil.copy(here + "army.jpg", out + "/picture.jpg")
             every = [(os.path.relpath(f, out), f) for f in glob.glob(out + "/**", recursive=True) if os.path.isfile(f)]
-            packs = [(f"{dest}/army_display.zip", [("army_display/" + n, f) for n, f in every]),
+            packs = [(f"{dest}/army_display.zip", [("army_display_v2/" + n, f) for n, f in every]),
                      (f"{dest}/test_first.zip", [(os.path.basename(n), f) for n, f in every if n.startswith("test_first")])]
             for p in army.pieces():
                 packs.append((f"{dest}/tray_{p[0]}.zip", [(os.path.basename(n), f) for n, f in every if os.path.basename(n).startswith(p[0] + "_")]))

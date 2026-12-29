@@ -16,6 +16,7 @@ from sand import BASE, _ease, _field, _grass, _noise, _pebble, _prints, _stones,
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIDE, DEEP, EDGE = 721, 354, 4
+UP = 4.35           # lifts the ground so the lowest base and the floor under it just fit
 _SHINGLE = _stones(76, 64, .40, 55)
 
 # name, front left corner, files, ranks, empty places at the back right, who is in it
@@ -71,15 +72,15 @@ def lay(x, y):
     shingle = .5 * np.sqrt(np.clip(1 - (d / (.72 + .4 * r)) ** 2, 0, 1)) - .2
     land = grass * (1 - way) + dirt * way
     land = land * (1 - plough) + rows * plough
-    land = land - 1.7 * sand
-    dune = 1.4 * np.sin(y / 17 + x / 60 + 1.2 * np.sin(x / 45)) * _ease((y - 170) / 120)
+    land = land * .8 - 1.7 * sand
+    dune = .5 * np.sin(y / 17 + x / 60 + 1.2 * np.sin(x / 45)) * _ease((y - 170) / 120)
     dry = ripple(x, y, "mixed") * 1.1 - 1.6 * (1 - sand)
     bare = np.clip(.5 + (land - dry) / .7, 0, 1)
     h = dry + (land - dry) * bare
     h = h * (1 - bank) + shingle * bank
     flow = .16 * np.sin((x * .29 + y) * .55 + 2.5 * _noise(x, y, 17, 73)) + .06 * np.sin(x * .5 + 3 * np.sin(y / 5))
-    h = h * (1 - water) + (flow - 1.5) * water
-    h = h + 5 + 1.2 * np.sin(x / 95) * np.sin(y / 70 + 1) + dune - 1.2 * np.exp(-(off / 14) ** 2)
+    h = h * (1 - water) + (flow - .75) * water
+    h = h + .35 * np.sin(x / 95) * np.sin(y / 70 + 1) + dune - .35 * np.exp(-(off / 14) ** 2)
     c = paint.mix(paint.rgb(paint.GRASS), paint.rgb(paint.BARE["lane"]), way)
     c = paint.mix(c, paint.rgb(paint.BARE["field"]), plough)
     c = paint.mix(paint.rgb(paint.SAND), c, bare)
@@ -91,7 +92,7 @@ def grid(x0, y0, x1, y1, step, spots=()):
     x, y = (np.linspace(a, b, round((b - a) / step) + 1) for a, b in ((x0 + .2, x1 - .2), (y0 + .2, y1 - .2)))
     X, Y = np.meshgrid(x, y)
     z, col, wet = lay(X, Y)
-    z = z + 4
+    z = z + UP
     for a, b, w, d, _ in spots:                                      # flatter where a model stands, and a line round each base
         e = np.maximum(np.abs(X - a - w / 2) - w / 2, np.abs(Y - b - d / 2) - d / 2)
         line = np.abs(e) < step * .8
@@ -186,7 +187,7 @@ def picture(out, w=2400, step=.45):
         parts.append(grid(x, y, x + pw, y + pd, step, spots))
         for a, b, sw, sd, full in spots:
             cx, cy = a + sw / 2, b + sd / 2
-            z = float(lay(np.array([[cx]]), np.array([[cy]]))[0][0, 0]) + 3.8
+            z = float(lay(np.array([[cx]]), np.array([[cy]]))[0][0, 0]) + UP - .2
             if sw == BASE and full:
                 parts.append(dict(v=body.vertices + [cx, cy, z], f=body.faces, kind="figure"))
             elif sw != BASE:
