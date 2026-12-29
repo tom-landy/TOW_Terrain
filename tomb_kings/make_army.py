@@ -1,9 +1,13 @@
-"""The print files for the army display, from the layout in army.py.  python3 make_army.py folder
+"""The print files for the army display, from the layout in army.py.  python3 make_army.py
 
-Makes trays/, bases/, scenery/ and test_first/. Ranked blocks sit in one open pocket, single models in sloped ones.
+Writes stl/army/: a zip for each tray with its bases, the scenery pieces, a test block, and one zip with everything.
+Ranked blocks sit in one open pocket, single models in sloped ones. Needs preview/army.jpg and army_plan.jpg from army.py.
 """
+import glob
 import os
-import sys
+import shutil
+import tempfile
+import zipfile
 from multiprocessing import Pool
 import numpy as np
 import manifold3d as m3
@@ -153,12 +157,54 @@ def build(job):
     return f"{n} tray {t.extents.round(1)} {t.volume / 1000:.0f} cm3, {len(B)} bases {min(thick):.1f} to {max(thick):.1f} mm thick, floor {min(z):.1f} to {max(z):.1f}"
 
 
+README = """ARMY DISPLAY, 72 x 35 cm
+
+plan.jpg shows where every tray goes. The front of the display is the bottom of the plan.
+
+PRINT THIS FIRST: test_first/
+  test_tray_3x2.stl and test_bases_A1-3_A7-9.stl. Put the six bases in, then lift one out by its model.
+  The bases are real ones from tray A, so keep them. The small tray is only for the test.
+
+trays/     one for each unit, A to R. Print flat.
+bases/     the bases for each tray. The 25 mm ones stand on edge: print them that way, with a brim.
+           The 60 x 120 mm ones print flat.
+scenery/   S1 to S8. They only fill the gaps in the display, so leave them off the table in a game.
+
+Everything fits a 220 x 220 mm bed. No supports.
+
+Each 25 mm base has its tray letter and number underneath, and so does its place in the tray. The arrow
+under a base points to the front. The hole underneath is for a 5 x 2 mm magnet.
+Number 1 is front left. Count to the right, then go back a row.
+Trays C and D have spare places at the back right (C23 and C24, D17 to D20) for unit fillers later.
+"""
+
+
+def pack(path, files):
+    """files: (name in the zip, file). Dates are fixed so the same files give the same zip."""
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for name, f in sorted(files):
+            z.writestr(zipfile.ZipInfo(name), open(f, "rb").read(), zipfile.ZIP_DEFLATED, 9)
+
+
 if __name__ == "__main__":
     army.check()
-    out = sys.argv[1]
-    for k in ("trays", "bases", "scenery", "test_first"):
-        os.makedirs(f"{out}/{k}", exist_ok=True)
-    jobs = [(out, "test", 0)] + [(out, "tray", i) for i in range(len(army.pieces()))] + [(out, "scenery", i) for i in range(len(army.rest()))]
-    with Pool() as pool:
-        for r in pool.imap_unordered(build, jobs, 1):
-            print(r, flush=True)
+    dest, here = army.HERE + "/stl/army", army.HERE + "/preview/"
+    os.makedirs(dest, exist_ok=True)
+    with tempfile.TemporaryDirectory() as out:
+        for k in ("trays", "bases", "scenery", "test_first"):
+            os.makedirs(f"{out}/{k}")
+        jobs = [(out, "test", 0)] + [(out, "tray", i) for i in range(len(army.pieces()))] + [(out, "scenery", i) for i in range(len(army.rest()))]
+        with Pool() as pool:
+            for r in pool.imap_unordered(build, jobs, 1):
+                print(r, flush=True)
+            open(out + "/README.txt", "w").write(README)
+            shutil.copy(here + "army_plan.jpg", out + "/plan.jpg")
+            shutil.copy(here + "army.jpg", out + "/picture.jpg")
+            every = [(os.path.relpath(f, out), f) for f in glob.glob(out + "/**", recursive=True) if os.path.isfile(f)]
+            packs = [(f"{dest}/army_display.zip", [("army_display/" + n, f) for n, f in every]),
+                     (f"{dest}/test_first.zip", [(os.path.basename(n), f) for n, f in every if n.startswith("test_first")])]
+            for p in army.pieces():
+                packs.append((f"{dest}/tray_{p[0]}.zip", [(os.path.basename(n), f) for n, f in every if os.path.basename(n).startswith(p[0] + "_")]))
+            pool.starmap(pack, packs, 1)
+        for f in glob.glob(out + "/scenery/*.stl"):
+            shutil.copy(f, dest)

@@ -1,4 +1,4 @@
-"""The whole army on one piece of ground, cut into trays.  python3 army.py  draws the plan and the picture.
+"""The whole army on one piece of ground, cut into trays.  python3 army.py [plan]  draws the plan, and the picture too unless you say plan.
 
 x runs along the front, y from the front (0, the Empire) to the back (sand). Change UNITS and SCENERY when the list
 changes: every piece takes its ground from its place on the map, so the ones you don't touch stay the same.
@@ -91,6 +91,7 @@ def grid(x0, y0, x1, y1, step, spots=()):
     x, y = (np.linspace(a, b, round((b - a) / step) + 1) for a, b in ((x0 + .2, x1 - .2), (y0 + .2, y1 - .2)))
     X, Y = np.meshgrid(x, y)
     z, col, wet = lay(X, Y)
+    z = z + 4
     for a, b, w, d, _ in spots:                                      # flatter where a model stands, and a line round each base
         e = np.maximum(np.abs(X - a - w / 2) - w / 2, np.abs(Y - b - d / 2) - d / 2)
         line = np.abs(e) < step * .8
@@ -185,7 +186,7 @@ def picture(out, w=2400, step=.45):
         parts.append(grid(x, y, x + pw, y + pd, step, spots))
         for a, b, sw, sd, full in spots:
             cx, cy = a + sw / 2, b + sd / 2
-            z = float(lay(np.array([[cx]]), np.array([[cy]]))[0][0, 0]) - .2
+            z = float(lay(np.array([[cx]]), np.array([[cy]]))[0][0, 0]) + 3.8
             if sw == BASE and full:
                 parts.append(dict(v=body.vertices + [cx, cy, z], f=body.faces, kind="figure"))
             elif sw != BASE:
@@ -201,9 +202,18 @@ def picture(out, w=2400, step=.45):
             raise RuntimeError(run.stdout[-1500:] + run.stderr[-3000:])
 
 
+def save(im, name):
+    for size, folder in ((min(im.width, 2400), ""), (900, "small/")):
+        im.convert("RGB").resize((size, round(im.height * size / im.width)), Image.LANCZOS).save(f"{HERE}/preview/{folder}{name}.jpg", quality=86, optimize=True, progressive=True)
+
+
 if __name__ == "__main__":
     check()
-    folder = sys.argv[1] if len(sys.argv) > 1 else HERE + "/preview"
-    plan(folder + "/army_plan.png")
-    if "plan" not in sys.argv:
-        picture(folder + "/army.png")
+    with tempfile.TemporaryDirectory() as tmp:
+        plan(tmp + "/plan.png")
+        save(Image.open(tmp + "/plan.png"), "army_plan")
+        if "plan" not in sys.argv:
+            picture(tmp + "/army.png", 2700)
+            im = Image.open(tmp + "/army.png")
+            w, h = im.size
+            save(im.crop((int(.05 * w), int(.16 * h), int(.95 * w), int(.8 * h))), "army")

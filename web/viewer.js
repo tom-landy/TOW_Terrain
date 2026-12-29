@@ -1,6 +1,7 @@
 import * as T from 'three';
 import FILLERS from './fillers.json';
 import TRAYS from './trays.json';
+import ARMY from './army.json';
 import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
@@ -117,6 +118,39 @@ function baseGeometry(h, rgb) {
   return g;
 }
 
+// A piece of the army display: a grid of heights with sides, centred
+function pieceGeometry(buf, i) {
+  const { nx, ny, w, d } = i, n = nx * ny, h = new Uint16Array(buf, i.at, n), rgb = colours(new Uint8Array(buf, i.at + n * 2, n * 3), n);
+  const ring = [];
+  for (let a = 0; a < nx; a++) ring.push(a);
+  for (let b = 1; b < ny; b++) ring.push(b * nx + nx - 1);
+  for (let a = nx - 2; a >= 0; a--) ring.push((ny - 1) * nx + a);
+  for (let b = ny - 2; b >= 0; b--) ring.push(b * nx);
+  const p = new Float32Array((n + ring.length * 2) * 3), col = new Float32Array(p.length), ix = new Uint32Array((nx - 1) * (ny - 1) * 6 + (ring.length - 1) * 6);
+  const X = k => ((k % nx) / (nx - 1) - 0.5) * (w - 0.2) * SMALL, Y = k => (Math.floor(k / nx) / (ny - 1) - 0.5) * (d - 0.2) * SMALL, Z = k => h[k] / 1000 * SMALL;
+  col.set(rgb);
+  let q = 0;
+  for (let k = 0; k < n; k++) p.set([X(k), Y(k), Z(k)], k * 3);
+  for (let b = 0; b < ny - 1; b++) for (let a = 0; a < nx - 1; a++) {
+    const k = b * nx + a;
+    ix.set([k, k + 1, k + nx + 1, k, k + nx + 1, k + nx], q);
+    q += 6;
+  }
+  ring.forEach((k, j) => {
+    const at = n + j * 2;
+    p.set([X(k), Y(k), 0, X(k), Y(k), Z(k)], at * 3);
+    RIM.toArray(col, at * 3);
+    RIM.toArray(col, at * 3 + 3);
+    if (j < ring.length - 1) { ix.set([at, at + 2, at + 3, at, at + 3, at + 1], q); q += 6; }
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(p, 3));
+  g.setAttribute('color', new T.BufferAttribute(col, 3));
+  g.setIndex(new T.BufferAttribute(ix, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
 // Points, faces and colours as web/make_data.py writes them
 function solid(buf, scale, dx, dy) {
   const [nv, nf] = new Uint32Array(buf, 0, 2), at = 8 + nf * 12;
@@ -136,6 +170,8 @@ const TRAY_NAMES = { 10: 'Skirmish tray', spaced: 'Wide skirmish tray', 12: 'Ski
 const trayStl = (kind, sand) => `stl/tray/skirmish_tray_${kind === '10' ? '' : kind + '_'}${sand}.stl?v=3`;      // v goes up when the trays change, so nobody gets a saved old one
 const trayKind = () => $('unit').value.split('_')[1];
 const onTray = () => TRAYS[trayKind()];
+// The army display has its own tab and shares the 3D view. It's drawn at 0.3 of its size so the same lights fit.
+const onArmy = () => document.body.classList.contains('army'), SMALL = 0.3;
 
 // What stands where for the chosen unit: bases still needed, and the fillers.
 function plan() {
@@ -205,9 +241,11 @@ function drawMap(p) {
   $('plate').textContent = t ? `Download the tray and its ${p.bases.length} bases` : `Download these ${p.bases.length} bases as one plate`;
 }
 
+const nameSpread = () => { $('spread-name').textContent = onArmy() ? 'Pull the trays apart' : onTray() ? 'Lift the bases out' : 'Spread out'; };
+
 function setChoices() {
   $('filler').closest('label').hidden = onTray();
-  $('spread-name').textContent = onTray() ? 'Lift the bases out' : 'Spread out';
+  nameSpread();
   const size = +$('unit').value || 30, keep = $('filler').options.length ? $('filler').value : null, t = THEMES[theme()];
   const fits = t.fillers.filter(c => c[2] <= size);
   $('filler').replaceChildren(...fits.map(([v, name, , n]) => new Option(n ? `${name}, ${n} model${n > 1 ? 's' : ''}` : name, v)));
@@ -323,6 +361,25 @@ function setup(onChange) {
     }
     b.disabled = false;
   });
+  // The two tabs. The address says which one is open, so it can be linked to.
+  const kept = { units: false, army: true };        // whether the figures are shown, kept for each tab
+  const tab = first => {
+    const was = onArmy(), army = location.hash === '#army';
+    if (army === was && !first) return;
+    if (!first) kept[was ? 'army' : 'units'] = $('people').checked;
+    document.body.classList.toggle('army', army);
+    $(army ? 'tab-army' : 'tab-units').setAttribute('aria-current', 'page');
+    $(army ? 'tab-units' : 'tab-army').removeAttribute('aria-current');
+    $('people').checked = kept[army ? 'army' : 'units'];
+    $('spread').value = 0;
+    nameSpread();
+    const still = stage.querySelector('img');
+    if (still && (army || !first)) Object.assign(still, army ? { src: 'preview/army.jpg', alt: 'The whole army on its trays' } : { src: 'preview/bases_with_filler.jpg', alt: 'A unit of 30 desert bases with the coffins filler in the middle' });
+    document.title = army ? 'Tomb Kings army display' : 'Tomb Kings bases and unit fillers';
+    if (!first) { scrollTo(0, 0); onChange(); }
+  };
+  tab(true);
+  addEventListener('hashchange', () => tab());
   drawMap(plan());
   $('planner').hidden = false;
 }
@@ -393,14 +450,31 @@ diffuseColor.rgb *= mix(.76, 1.14, patchy) * mix(.84, 1.12, bumps(vAt * 5.));`);
   const sandOf = s => shapes[s] ||= get(`sand/${s}.bin`).then(b => ({ h: new Uint16Array(b, 0, N * N * 30), rgb: new Uint8Array(b, N * N * 60), g: {} }));
   const baseShape = (s, n) => s.g[n] ||= baseGeometry(s.h.subarray((n - 1) * N * N, n * N * N), s.rgb.subarray((n - 1) * N * N * 3, n * N * N * 3));
   const trayShape = (k, s) => trays[k + s] ||= get(`trays/${k}_${s}.bin?v=3`).then(b => trayGeometry(b, TRAYS[k]));
+  let armyShapes;
+  const armyParts = () => armyShapes ||= Promise.all([get('army.bin'), get('person_small.bin')]).then(([b, m]) => ({
+    ground: ARMY.map(i => pieceGeometry(b, i)), man: solid(m, 600, 8, 5).scale(SMALL, SMALL, SMALL) })).catch(e => { armyShapes = null; throw e; });
   const fillerShape = n => carved[n] ||= get(`fillers/${n}.bin`).then(b => fillerGeometry(b, FILLERS[n]));
 
   // Plain 30 mm people, one to a base, for judging scale.
   const person = await get('person.bin').then(b => solid(b, 600, 8, 5));
   const grey = new T.MeshStandardMaterial({ color: 0x959ba4, roughness: 0.5 });
-  let people = [];
+  let people = [], crowd = null;
+  const slab = new T.BoxGeometry(34, 66, 20).translate(0, 4, 10).scale(SMALL, SMALL, SMALL);      // stands in for a chariot or a catapult
   const populate = () => {
-    for (const m of people) scene.remove(m);
+    for (const m of people) { scene.remove(m); if (m.isInstancedMesh) m.dispose(); }
+    people = [];
+    if (onArmy()) {                       // everyone in one go, because there are so many
+      if (!$('people').checked || !crowd) return;
+      const at = k => parts.flatMap(m => m.userData.piece[k].map(([x, y, z]) => [m.position.x + x * SMALL, m.position.y + y * SMALL, z * SMALL]));
+      for (const [shape, spots] of [[crowd, at('stands')], [slab, at('big')]]) {
+        const m = new T.InstancedMesh(shape, grey, spots.length);
+        spots.forEach((s, i) => m.setMatrixAt(i, new T.Matrix4().makeTranslation(...s)));
+        m.castShadow = m.receiveShadow = true;
+        scene.add(m);
+        people.push(m);
+      }
+      return;
+    }
     people = $('people').checked ? parts.filter(m => m.userData.stand).map(m => {
       const f = new T.Mesh(person, grey);
       f.position.set(m.position.x, m.position.y, m.position.z + m.userData.stand);
@@ -410,7 +484,7 @@ diffuseColor.rgb *= mix(.76, 1.14, patchy) * mix(.84, 1.12, bumps(vAt * 5.));`);
     }) : [];
   };
 
-  let parts = [], picked = null, turn = 0, aimed = false, zoom = 1, far = 300, down, shownUnit;
+  let parts = [], picked = null, turn = 0, aimed = null, zoom = 1, far = 300, down, shownUnit;
   const home = new T.Vector3();
 
   // Averaging while the view is still
@@ -496,6 +570,12 @@ void main() {
     if (averaging) waiting = setTimeout(settle, 140);
   };
   const place = () => {
+    if (onArmy()) {
+      const s = 1 + $('spread').value / 150;
+      for (const m of parts) m.position.set(m.userData.home[0] * s, m.userData.home[1] * s, 0);
+      populate();
+      return size();
+    }
     const s = onTray() ? 1 : 1 + $('spread').value / 100;
     for (const m of parts) m.position.set(m.userData.home[0] * s, m.userData.home[1] * s, onTray() && m.userData.stand ? onTray().floor + $('spread').value * 0.5 : 0);
     populate();
@@ -507,20 +587,20 @@ void main() {
     if (m) m.material.emissive.set(0x4a2408);
     $('hint').hidden = !!m;
     $('get').hidden = !m;
-    if (m) { $('get').href = m.userData.url; $('get').textContent = `Download ${m.userData.name} (STL)`; }
+    if (m) { $('get').href = m.userData.url; $('get').textContent = m.userData.label || `Download ${m.userData.name} (STL)`; }
     draw();
   };
   const size = () => {
-    const w = stage.clientWidth, h = stage.clientHeight, wide = onTray() ? { 10: 6.5, spaced: 8.4, 12: 7.4 }[trayKind()] : UNITS[$('unit').value][0];
+    const w = stage.clientWidth, h = stage.clientHeight, wide = onArmy() ? 7 : onTray() ? { 10: 6.5, spaced: 8.4, 12: 7.4 }[trayKind()] : UNITS[$('unit').value][0];
     r.setSize(w, h);
     cam.aspect = w / h;
-    const tall = theme() === 'woods' && !onTray();       // leave room for the treetops
+    const tall = !onArmy() && theme() === 'woods' && !onTray();       // leave room for the treetops
     const dir = cam.position.clone().sub(ctl.target);
-    home.set(0, -4, tall ? 32 : 12);
+    home.set(0, -4, onArmy() ? 2 : tall ? 32 : 12);
     if (zoom === 1) ctl.target.copy(home);
-    far = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(1, 1.5 / cam.aspect) * (1 + $('spread').value / (onTray() ? 300 : 125));
-    if (!aimed) dir.set(-0.42, -1, 0.62);
-    aimed = true;
+    far = (tall ? 325 : 262) * (0.4 + 0.1 * wide) * Math.max(onArmy() ? 0.8 : 1, 1.5 / cam.aspect) * (1 + $('spread').value / (onArmy() ? 170 : onTray() ? 300 : 125));
+    if (aimed !== onArmy()) dir.set(...(onArmy() ? [-0.32, -1, 0.78] : [-0.42, -1, 0.62]));
+    aimed = onArmy();
     cam.position.copy(ctl.target).add(dir.setLength(far / zoom));
     cam.updateProjectionMatrix();
     ctl.update();
@@ -541,8 +621,9 @@ void main() {
     ctl.target.add(move);
     cam.position.add(move);
   };
+  const nearest = () => onArmy() ? 20 : 45;
   const zoomTo = (z, point) => {
-    z = Math.min(Math.max(z, 1), far / 45);
+    z = Math.min(Math.max(z, 1), far / nearest());
     if (z < 1.02) z = 1;
     const dir = cam.position.clone().sub(ctl.target);
     if (z > zoom && point) ctl.target.sub(point).multiplyScalar(zoom / z).add(point);
@@ -552,7 +633,7 @@ void main() {
     if (z > 1) keepNear();
     ctl.enablePan = z > 1;
     $('zoom-out').disabled = $('zoom-fit').disabled = z === 1;
-    $('zoom-in').disabled = z >= far / 45 - 1e-6;
+    $('zoom-in').disabled = z >= far / nearest() - 1e-6;
     ctl.update();
     draw();
   };
@@ -606,7 +687,29 @@ void main() {
     r.domElement.addEventListener('gesturechange', e => { e.preventDefault(); zoomAt(from * e.scale, e.clientX, e.clientY); });
   }
 
+  const swap = (next, unit) => {
+    pick(null);
+    for (const m of parts) { scene.remove(m); m.material.dispose(); }
+    parts = next;
+    for (const m of parts) { m.castShadow = m.receiveShadow = true; scene.add(m); }
+    if (unit !== shownUnit) zoomTo(1);    // changing only the ground keeps you where you were
+    shownUnit = unit;
+    place();
+  };
+  const showArmy = async () => {
+    const mine = ++turn, { ground, man } = await armyParts();
+    if (mine !== turn) return;
+    crowd = man;
+    swap(ARMY.map((i, k) => {
+      const m = new T.Mesh(ground[k], mat());
+      m.userData = { name: i.id, piece: i, home: [i.x * SMALL, i.y * SMALL], url: i.who ? `stl/army/tray_${i.id}.zip` : `stl/army/${i.id}.stl`,
+        label: i.who ? `Download tray ${i.id} and its bases (${i.who.replaceAll(' + ', ', ')})` : `Download scenery ${i.id}` };
+      return m;
+    }), 'army');
+    document.documentElement.dataset.viewer = 'army';
+  };
   const show = async () => {
+    if (onArmy()) return showArmy();
     const p = plan(), mine = ++turn, sand = await sandOf($('sand').value);
     const at = (f, k) => [(f - 1 + k[0] / 2 - p.files / 2) * BASE, (k[2] - 1 + k[1] / 2 - p.ranks / 2) * BASE];
     const next = p.bases.map(c => {
@@ -625,14 +728,7 @@ void main() {
       next.push(m);
     }
     if (mine !== turn) return;          // a newer choice was made while this one loaded
-    pick(null);
-    for (const m of parts) { scene.remove(m); m.material.dispose(); }
-    parts = next;
-    for (const m of parts) { m.castShadow = m.receiveShadow = true; scene.add(m); }
-    const unit = $('unit').value + $('filler').value;
-    if (unit !== shownUnit) zoomTo(1);    // changing only the ground keeps you where you were
-    shownUnit = unit;
-    place();
+    swap(next, $('unit').value + $('filler').value);
     document.documentElement.dataset.viewer = $('unit').value + (onTray() ? '' : $('filler').value) + $('sand').value;
   };
 

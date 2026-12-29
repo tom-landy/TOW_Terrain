@@ -204,3 +204,12 @@ constants at the top of `sand.py` (dune height, ripple depth, tilt) or
 ## Pictures
 
 `python3 make_previews.py` redraws every picture in `preview/` at 2400 px wide, with 900 px copies in `preview/small/`. It needs Blender from PyPI (`pip install bpy`) and takes about 80 seconds a picture without a graphics card. Add names to redraw only those, for example `python3 make_previews.py jackal ground_lane`. The colours are in `paint.py`.
+
+## Army display
+
+`army.py` holds the layout for a whole army on one 72 x 35 cm landscape: which unit goes where, and the ground at any point.
+Change the lists at the top when the army changes, then run these in order:
+
+1. `python3 army.py` draws `preview/army.jpg` and `preview/army_plan.jpg` (needs Blender, see Pictures).
+2. `python3 make_army.py` writes the zips and scenery in `stl/army/`, and checks that every base fits its tray.
+3. `python3 ../web/army_data.py` updates the 3D view and the download list on the site. Rebuild `viewer.js` afterwards.

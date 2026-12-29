@@ -11,7 +11,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--deep);color:var(--text);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 .wrap{max-width:1080px;margin:auto;padding:0 20px}
-header{background:linear-gradient(#17243a,#2b3a55 70%,#4b4a5b);padding-top:36px}
+header{background:linear-gradient(#17243a,#2b3a55 70%,#4b4a5b);padding-top:18px}
 h1{font-size:clamp(2.1rem,6vw,3.6rem);line-height:1.05;letter-spacing:-.025em;margin:0 0 12px;text-wrap:balance}
 header p{max-width:56ch;margin:0;color:#d4dbe7}
 #stage{height:min(66vh,620px);position:relative;cursor:grab}
@@ -83,33 +83,109 @@ input[type=checkbox]{width:20px;height:20px;margin:0}
 .cards p{margin:0 0 14px;color:var(--soft);flex:1}
 h3{margin:0 0 6px;font-size:1.1rem}
 footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
-@media(max-width:560px){#pick{margin-left:0;width:100%}.files li{grid-template-columns:1fr}.files .btn{text-align:center;margin-top:8px}.theme{flex-wrap:wrap}.theme legend{float:none;width:100%;margin-bottom:6px}.theme span{padding:8px 11px}#found{margin-left:0;width:100%}#stage{height:44vh}}
+nav{display:flex;gap:4px;margin:0 0 22px;border-bottom:1px solid #5b6f8f}
+nav a{color:var(--text);text-decoration:none;padding:10px 18px;border:1px solid transparent;border-bottom:0;border-radius:6px 6px 0 0;min-height:44px}
+nav a:not([aria-current]):hover{background:rgba(16,26,44,.5)}
+nav [aria-current]{background:var(--sand);color:#1d1406;font-weight:600}
+body.army .units,body:not(.army) .army{display:none!important}
+.wide{display:block;margin:0 0 14px;cursor:zoom-in}
+.wide img{width:100%;height:auto;border-radius:6px;display:block}
+@media(max-width:560px){nav a{padding:10px 12px}#pick{margin-left:0;width:100%}.files li{grid-template-columns:1fr}.files .btn{text-align:center;margin-top:8px}.theme{flex-wrap:wrap}.theme legend{float:none;width:100%;margin-bottom:6px}.theme span{padding:8px 11px}#found{margin-left:0;width:100%}#stage{height:44vh}}
   label { max-width: 100%; }
   select { max-width: 100%; min-width: 0; }
   #plate { max-width: 100%; white-space: normal; }
 </style>
 <header>
   <div class="wrap">
-    <h1>Tomb Kings bases and unit fillers</h1>
+    <nav aria-label="Sections"><a href="#units" id="tab-units" aria-current="page">Bases and fillers</a><a href="#army" id="tab-army">Army display</a></nav>
+    <h1 class="units">Tomb Kings bases and unit fillers</h1>
+    <h1 class="army">A whole army on one landscape</h1>
     <div id="stage"><img src="preview/bases_with_filler.jpg" alt="A unit of 30 desert bases with the coffins filler in the middle"><div id="zoom" class="view3d" role="group" aria-label="Zoom" hidden><button id="zoom-in" type="button" aria-label="Zoom in">+</button><button id="zoom-out" type="button" aria-label="Zoom out" disabled>−</button><button id="zoom-fit" type="button" disabled>Fit</button></div></div>
   </div>
 </header>
 <div class="bar" id="planner" hidden>
   <div class="wrap">
-    <fieldset class="theme"><legend>Setting</legend>
+    <fieldset class="theme units"><legend>Setting</legend>
       <label><input type="radio" name="theme" value="desert" checked><span>Desert</span></label>
       <label><input type="radio" name="theme" value="empire"><span>Marching into the Empire</span></label>
       <label><input type="radio" name="theme" value="woods"><span>Through the forest</span></label>
     </fieldset>
-    <label>Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option><option value="skirmish_10">10 skirmishers on a tray</option><option value="skirmish_spaced">10 skirmishers, wide tray</option><option value="skirmish_12">12 skirmishers, 3 rows of 4</option></select></label>
-    <label>Filler <select id="filler"></select></label>
-    <label>Bases <select id="sand"></select></label>
+    <label class="units">Unit size <select id="unit"><option>20</option><option selected>30</option><option>40</option><option value="skirmish_10">10 skirmishers on a tray</option><option value="skirmish_spaced">10 skirmishers, wide tray</option><option value="skirmish_12">12 skirmishers, 3 rows of 4</option></select></label>
+    <label class="units">Filler <select id="filler"></select></label>
+    <label class="units">Bases <select id="sand"></select></label>
     <label class="view3d" hidden><input type="checkbox" id="people">Show 30 mm figures</label>
     <label class="view3d" hidden><span id="spread-name">Spread out</span> <input type="range" id="spread" min="0" max="60" value="0"></label>
-    <div id="pick" class="view3d" aria-live="polite" hidden><span id="hint">Drag to rotate. <span class="mouse">Ctrl + scroll to zoom, right-drag to move.</span><span class="touch">Pinch to zoom, two fingers to move.</span> Click a piece for its STL.</span><a id="get" download hidden></a></div>
+    <div id="pick" class="view3d" aria-live="polite" hidden><span id="hint">Drag to rotate. <span class="mouse">Ctrl + scroll to zoom, right-drag to move.</span><span class="touch">Pinch to zoom, two fingers to move.</span> <span class="units">Click a piece for its STL.</span><span class="army">Click a tray to download it.</span></span><a id="get" download hidden></a></div>
   </div>
 </div>
 <main class="wrap">
+<div class="army">
+  <section>
+    <h2>The whole display</h2>
+    <p>16 unit trays and 8 pieces of scenery that push together into one battlefield, 72 x 35 cm. It's sand at the back and the Empire at the front, with a river running across and ploughed fields on both sides. In the picture, plain grey blocks stand in for the chariots and catapults.</p>
+    <a class="big wide" href="preview/army.jpg"><img src="preview/small/army.jpg" srcset="preview/small/army.jpg 900w, preview/army.jpg 2400w" sizes="(max-width: 1080px) 94vw, 1040px" alt="The whole army on its trays, with sand at the back, a river across the middle and fields at the front" loading="lazy" width="2400" height="1067"></a>
+    <div class="acts">
+      <a class="btn" download href="stl/army/army_display.zip">Download everything (zip, 38 MB)</a>
+      <a class="btn quiet" download href="stl/army/test_first.zip">Download the test pieces</a>
+    </div>
+    <p style="margin-top:14px"><b>Print the test pieces first.</b> None of this has been test printed yet. They are a small 3 x 2 tray and six bases. Put the bases in and lift one out by its model. The six bases belong to tray A, so keep them.</p>
+  </section>
+  <section>
+    <h2>Where each tray goes</h2>
+    <a class="big wide" href="preview/army_plan.jpg"><img src="preview/small/army_plan.jpg" srcset="preview/small/army_plan.jpg 900w, preview/army_plan.jpg 2163w" sizes="(max-width: 1080px) 94vw, 1040px" alt="Plan of the display from above, with every tray lettered A to R" loading="lazy" width="2163" height="1062"></a>
+    <p>The front of the display is at the bottom. The orange squares are 6 spare places, for a 4 base filler and a 2 base filler later.</p>
+  </section>
+  <section>
+    <h2>Unit trays</h2>
+    <p>Each download has the tray and all its bases. Every base has its tray letter and number underneath, and its place in the tray has the same number.</p>
+    <ul class="files">
+<!-- army trays -->
+      <li><div><b>A: 35 spearmen, Necrotect</b><span>6 wide and 6 deep. 158 x 158 mm.</span></div><a class="btn" download href="stl/army/tray_A.zip">Download A</a></li>
+      <li><div><b>B: 30 archers, High Priest, Priest</b><span>8 wide and 4 deep. 208 x 108 mm.</span></div><a class="btn" download href="stl/army/tray_B.zip">Download B</a></li>
+      <li><div><b>C: 20 warriors, Necrotect, Priest</b><span>6 wide and 4 deep. 158 x 108 mm. 2 spare places.</span></div><a class="btn" download href="stl/army/tray_C.zip">Download C</a></li>
+      <li><div><b>D: 15 warriors, Priest</b><span>5 wide and 4 deep. 133 x 108 mm. 4 spare places.</span></div><a class="btn" download href="stl/army/tray_D.zip">Download D</a></li>
+      <li><div><b>E: 10 archers</b><span>5 wide and 2 deep. 133 x 68 mm.</span></div><a class="btn" download href="stl/army/tray_E.zip">Download E</a></li>
+      <li><div><b>F: 10 archers</b><span>5 wide and 2 deep. 133 x 68 mm.</span></div><a class="btn" download href="stl/army/tray_F.zip">Download F</a></li>
+      <li><div><b>G: 10 skirmishers</b><span>5 wide and 2 deep, spaced out. 206.5 x 68 mm.</span></div><a class="btn" download href="stl/army/tray_G.zip">Download G</a></li>
+      <li><div><b>H: 10 skirmishers</b><span>5 wide and 2 deep, spaced out. 206.5 x 68 mm.</span></div><a class="btn" download href="stl/army/tray_H.zip">Download H</a></li>
+      <li><div><b>J: Chariot</b><span>One 60 x 120 mm base. 68 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_J.zip">Download J</a></li>
+      <li><div><b>K: Chariot</b><span>One 60 x 120 mm base. 68 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_K.zip">Download K</a></li>
+      <li><div><b>L: Chariot</b><span>One 60 x 120 mm base. 68 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_L.zip">Download L</a></li>
+      <li><div><b>M: Chariot</b><span>One 60 x 120 mm base. 68 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_M.zip">Download M</a></li>
+      <li><div><b>N: Tomb King</b><span>One 60 x 120 mm base. 68 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_N.zip">Download N</a></li>
+      <li><div><b>P: Royal Herald</b><span>One 60 x 120 mm base. 68 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_P.zip">Download P</a></li>
+      <li><div><b>Q: Catapult</b><span>One 60 x 100 mm base and 3 crew. 104 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_Q.zip">Download Q</a></li>
+      <li><div><b>R: Catapult</b><span>One 60 x 100 mm base and 3 crew. 104 x 128 mm.</span></div><a class="btn" download href="stl/army/tray_R.zip">Download R</a></li>
+<!-- end -->
+    </ul>
+  </section>
+  <section>
+    <h2>Scenery</h2>
+    <p>These fill the gaps between the trays when the army is on display. Leave them off the table when you play.</p>
+    <ul class="files">
+<!-- army scenery -->
+      <li><div><b>S1</b><span>84.5 x 158 mm.</span></div><a class="btn" download href="stl/army/S1.stl">Download S1</a></li>
+      <li><div><b>S2</b><span>84.5 x 158 mm.</span></div><a class="btn" download href="stl/army/S2.stl">Download S2</a></li>
+      <li><div><b>S3</b><span>158 x 50 mm.</span></div><a class="btn" download href="stl/army/S3.stl">Download S3</a></li>
+      <li><div><b>S4</b><span>133 x 50 mm.</span></div><a class="btn" download href="stl/army/S4.stl">Download S4</a></li>
+      <li><div><b>S5</b><span>208 x 20 mm.</span></div><a class="btn" download href="stl/army/S5.stl">Download S5</a></li>
+      <li><div><b>S6</b><span>42 x 68 mm.</span></div><a class="btn" download href="stl/army/S6.stl">Download S6</a></li>
+      <li><div><b>S7</b><span>51.5 x 30 mm.</span></div><a class="btn" download href="stl/army/S7.stl">Download S7</a></li>
+      <li><div><b>S8</b><span>51.5 x 30 mm.</span></div><a class="btn" download href="stl/army/S8.stl">Download S8</a></li>
+<!-- end -->
+    </ul>
+  </section>
+  <section>
+    <h2>Printing the display</h2>
+    <div class="two">
+      <div><h3>25 mm bases</h3><p>Print them on edge, the way they load, with a brim. The hole in the bottom is for a 5 x 2 mm magnet.</p></div>
+      <div><h3>Trays, scenery and 60 mm bases</h3><p>Print them flat. Everything fits a 220 x 220 mm bed and nothing needs supports.</p></div>
+      <div><h3>Lifting models out</h3><p>The ranked trays have 3 mm of spare room, and the pockets for single models are wider at the top. A base can tip on its way out, so you can pick it up by the model.</p></div>
+      <div><h3>If the list changes</h3><p>Only the tray for that unit has to be printed again, and maybe the scenery beside it. The ground on the other pieces stays the same.</p></div>
+    </div>
+  </section>
+</div>
+<div class="units">
   <section class="order">
     <div>
       <h2>Which base goes where</h2>
@@ -272,6 +348,7 @@ footer{color:var(--soft);font-size:.9rem;padding:48px 0 40px}
       <div><h3>Magnets</h3><p>The hole in the bottom is for a 5 x 2 mm magnet.</p></div>
     </div>
   </section>
+</div>
   <footer>Fan made. Not affiliated with or endorsed by Games Workshop. <a href="https://github.com/tom-landy/TOW_Terrain">Source files on GitHub</a></footer>
 </main>
 <dialog id="large" aria-label="Full size picture"><img alt=""><button class="btn" type="button">Close</button></dialog>
