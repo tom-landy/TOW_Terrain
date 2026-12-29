@@ -1,8 +1,7 @@
 # Tomb Kings bases and unit fillers
 
-Square 25 mm bases for units of 20, 30 and 40, with dunes that carry on from one
-base to the next, for the desert and for an army marching through the Empire, and unit fillers that
-fit into them. Everything is sized for 28 to 32 mm figures, about 17 mm to the metre.
+Square 25 mm bases for units of 20, 30 and 40, and unit fillers that fit in with them. The ground
+carries on from one base to the next. There are desert, Empire and forest sets. Everything is sized for 28 to 32 mm figures, about 17 mm to the metre.
 
 ![bases](preview/bases.jpg)
 ![with filler](preview/bases_with_filler.jpg)
@@ -51,11 +50,11 @@ step is under 1 mm.
 | `track` | Dirt track with wheel ruts and rough grass. Most Empire fillers use this one |
 | `field` | Ploughed field. The scarecrow uses this one |
 | `street` | Cobbled town street. The fountain uses this one |
-| `lane` | Country lane running with the march, plough on one side and meadow on the other |
+| `lane` | Country lane running front to back, plough on one side and meadow on the other |
 | `meadow` | Short and long grass, a trodden path, molehills and stones |
 | `farmyard` | Mud with puddles, hoof marks, straw and patches of cobbles |
 | `stream` | Shallow stream across the front two ranks, with stepping stones |
-| `flags` | Old stone road running with the march, with slabs missing |
+| `flags` | Old stone road running front to back, with slabs missing |
 | `burnt` | Burnt village: ash, bricks and charred beams |
 
 ### Hard desert ground
@@ -207,7 +206,7 @@ constants at the top of `sand.py` (dune height, ripple depth, tilt) or
 
 ## Army display
 
-`army.py` holds the layout for a whole army on one 72 x 35 cm landscape: which unit goes where, and the ground at any point.
+`army.py` holds the layout of the 72 x 35 cm army display: where each unit goes and what the ground looks like.
 Change the lists at the top when the army changes, then run these in order:
 
 1. `python3 army.py` draws `preview/army.jpg` and `preview/army_plan.jpg` (needs Blender, see Pictures).

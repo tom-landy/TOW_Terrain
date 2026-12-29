@@ -179,12 +179,13 @@ PRINT THIS FIRST: test_first/
 trays/     one for each unit, A to R. Print flat.
 bases/     the bases for each tray. The 25 mm ones stand on edge: print them that way, with a 5 mm brim.
            The 60 x 120 mm ones print flat.
-scenery/   S1 to S8. They only fill the gaps in the display, so leave them off the table in a game.
+scenery/   S1 to S8. They fill the gaps between the trays.
 
 Everything fits a 220 x 220 mm bed. No supports.
 
 Each 25 mm base has its tray letter and number underneath, and so does its place in the tray. The arrow
-under a base points to the front of the tray. Each tray says FRONT underneath, along its front edge. There are no magnet holes, because the bases are too thin for them.
+under a base points to the front of the tray. Each tray says FRONT underneath, on its front edge.
+There are no magnet holes, because the bases are too thin for them.
 Number 1 is front left. Count to the right, then go back a row.
 Trays C and D have spare places at the back right (C23 and C24, D17 to D20) for unit fillers later.
 """
